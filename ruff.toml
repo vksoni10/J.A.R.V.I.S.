@@ -9,3 +9,6 @@ ignore = ["E501"]
 [lint.per-file-ignores]
 "**/check_prereqs.py" = ["ALL"]
 "**/bootstrap_jarvis.py" = ["ALL"]
+
+[lint.isort]
+known-first-party = ["app"]

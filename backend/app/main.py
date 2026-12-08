@@ -1,0 +1,120 @@
+"""Creates the FastAPI application. Start it with:  uvicorn app.main:create_app --factory"""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from app import __version__
+from app.api import system
+from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
+from app.exceptions import build_error_response, register_exception_handlers
+from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
+
+logger = logging.getLogger(__name__)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+async def request_context_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Give each request an ID, log it, add security headers, and catch crashes."""
+    request_id = uuid.uuid4().hex[:12]
+    token = set_request_id(request_id)
+    started = time.perf_counter()
+    try:
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception("Unhandled error during %s %s", request.method, request.url.path)
+            response = build_error_response(
+                500, "internal_error", "An internal error occurred.", request_id=request_id
+            )
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        # Log the path only: query strings can carry tokens.
+        logger.info(
+            "%s %s -> %d (%.1f ms)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+        response.headers["X-Request-ID"] = request_id
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+    finally:
+        reset_request_id(token)
+
+
+def _log_startup_summary(settings: Settings) -> None:
+    logger.info(
+        "Starting %s backend v%s (env=%s) on %s:%d",
+        settings.app_name,
+        __version__,
+        settings.app_env,
+        settings.backend_host,
+        settings.backend_port,
+    )
+    if not settings.require_approval_for_sensitive_actions:
+        logger.warning(
+            "REQUIRE_APPROVAL_FOR_SENSITIVE_ACTIONS is false: sensitive actions will not ask first"
+        )
+    if settings.backend_host not in LOOPBACK_HOSTS:
+        logger.warning("Backend is bound to a non-local address (%s)", settings.backend_host)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    setup_logging(
+        settings.log_level,
+        BACKEND_DIR / "logs" if settings.log_to_file else None,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        for directory in runtime_directories(settings):
+            directory.mkdir(parents=True, exist_ok=True)
+        _log_startup_summary(settings)
+        yield
+        logger.info("%s backend stopped", settings.app_name)
+
+    app = FastAPI(
+        title=f"{settings.app_name} API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
+    )
+    app.state.settings = settings
+
+    # Middleware added last runs first: host check -> CORS -> request context.
+    app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+        max_age=600,
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+
+    register_exception_handlers(app)
+    app.include_router(system.router)
+    return app

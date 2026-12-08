@@ -1,0 +1,33 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+
+# Local runtime data and models (never commit)
+data/
+models/
+backend/logs/
+backend/uploads/
+backend/exports/
+backend/generated_reports/
+backend/plugins/
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db

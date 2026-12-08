@@ -1,0 +1,7 @@
+# Developer tools: tests, linting, typing, commit checks.
+-r requirements.txt
+pytest
+pytest-asyncio
+ruff
+mypy
+pre-commit

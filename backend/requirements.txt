@@ -1,0 +1,7 @@
+# Direct runtime dependencies. Later steps add more (see the build plan).
+# After installing, a full lock file is written to requirements.lock.txt.
+fastapi
+uvicorn[standard]
+pydantic-settings
+python-dotenv
+httpx

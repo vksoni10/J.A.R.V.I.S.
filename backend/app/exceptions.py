@@ -45,6 +45,12 @@ class PermissionDeniedError(JarvisError):
     default_message = "You do not have permission to do that."
 
 
+class InvalidInputError(JarvisError):
+    status_code = 422
+    code = "invalid_input"
+    default_message = "The input is not valid."
+
+
 class NotFoundError(JarvisError):
     status_code = 404
     code = "not_found"

@@ -50,13 +50,13 @@ def redact(text: str) -> str:
     return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
 
 
-def _sanitize(value: Any, key: str = "") -> Any:
+def sanitize(value: Any, key: str = "") -> Any:
     if any(s in key.lower() for s in _SENSITIVE_KEYS):
         return "[REDACTED]"
     if isinstance(value, dict):
-        return {str(k): _sanitize(v, str(k)) for k, v in value.items()}
+        return {str(k): sanitize(v, str(k)) for k, v in value.items()}
     if isinstance(value, list | tuple):
-        return [_sanitize(v) for v in value]
+        return [sanitize(v) for v in value]
     if isinstance(value, str):
         return redact(value)
     return value
@@ -77,7 +77,7 @@ class JsonFormatter(logging.Formatter):
         }
         fields = getattr(record, "fields", None)
         if isinstance(fields, dict):
-            payload["fields"] = _sanitize(fields)
+            payload["fields"] = sanitize(fields)
         if record.exc_info:
             payload["exception"] = redact(self.formatException(record.exc_info))
         return json.dumps(payload, ensure_ascii=False, default=str)

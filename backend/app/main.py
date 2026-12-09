@@ -16,6 +16,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app import __version__
 from app.api import system
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
+from app.database.database import Database
+from app.database.migrations import head_revision
 from app.exceptions import build_error_response, register_exception_handlers
 from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
 
@@ -77,6 +79,22 @@ def _log_startup_summary(settings: Settings) -> None:
         logger.warning("Backend is bound to a non-local address (%s)", settings.backend_host)
 
 
+async def _check_database(db: Database) -> None:
+    """Report database problems at startup without crashing; /health/ready shows them too."""
+    if not await db.ping():
+        logger.error("The database is not reachable")
+        return
+    current, head = await db.schema_version(), head_revision()
+    if current != head:
+        logger.warning(
+            "Database schema is out of date (current=%s, latest=%s). Run: python scripts/migrate.py",
+            current,
+            head,
+        )
+    else:
+        logger.info("Database is ready (schema %s)", current)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(
@@ -84,12 +102,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         BACKEND_DIR / "logs" if settings.log_to_file else None,
     )
 
+    db = Database.from_settings(settings)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         for directory in runtime_directories(settings):
             directory.mkdir(parents=True, exist_ok=True)
         _log_startup_summary(settings)
+        await _check_database(db)
         yield
+        await db.dispose()
         logger.info("%s backend stopped", settings.app_name)
 
     app = FastAPI(
@@ -101,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     app.state.settings = settings
+    app.state.db = db
 
     # Middleware added last runs first: host check -> CORS -> request context.
     app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)

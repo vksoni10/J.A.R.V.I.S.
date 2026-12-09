@@ -6,11 +6,14 @@ import time
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from app import __version__
+from app.database.database import Database
+from app.database.migrations import head_revision
 from app.dependencies import SettingsDep
+from app.exceptions import ServiceUnavailableError
 
 router = APIRouter(tags=["system"])
 
@@ -37,3 +40,23 @@ async def health(settings: SettingsDep) -> HealthResponse:
         uptime_seconds=round(time.monotonic() - _STARTED, 1),
         timestamp=datetime.now(UTC),
     )
+
+
+class ReadyResponse(BaseModel):
+    status: Literal["ready"]
+    database: Literal["ok"]
+    schema_version: str
+
+
+@router.get("/health/ready", response_model=ReadyResponse, summary="Readiness check")
+async def ready(request: Request) -> ReadyResponse:
+    """Ready means: the database answers and its tables match this version of the code."""
+    db: Database = request.app.state.db
+    if not await db.ping():
+        raise ServiceUnavailableError("The database is not reachable.")
+    current = await db.schema_version()
+    if current is None or current != head_revision():
+        raise ServiceUnavailableError(
+            "The database schema is out of date. Run: python scripts/migrate.py"
+        )
+    return ReadyResponse(status="ready", database="ok", schema_version=current)

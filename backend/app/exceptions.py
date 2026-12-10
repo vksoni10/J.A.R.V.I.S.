@@ -81,6 +81,41 @@ class ServiceUnavailableError(JarvisError):
     default_message = "A required service is unavailable."
 
 
+class OllamaUnavailableError(ServiceUnavailableError):
+    code = "llm_unavailable"
+
+    def __init__(self, base_url: str) -> None:
+        super().__init__(f"Cannot reach Ollama at {base_url}. Start the Ollama app and try again.")
+
+
+class ModelNotFoundError(NotFoundError):
+    code = "model_not_found"
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            f"The model '{model}' is not installed. Install it with: ollama pull {model}",
+            details={"model": model},
+        )
+
+
+class LlmError(JarvisError):
+    status_code = 502
+    code = "llm_error"
+    default_message = "The language model returned an error."
+
+
+class LlmTimeoutError(JarvisError):
+    status_code = 504
+    code = "llm_timeout"
+    default_message = "The language model took too long to respond."
+
+
+class LlmOutputError(JarvisError):
+    status_code = 502
+    code = "llm_invalid_output"
+    default_message = "The language model did not return usable output."
+
+
 def build_error_response(
     status_code: int,
     code: str,

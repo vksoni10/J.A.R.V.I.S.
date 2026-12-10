@@ -22,3 +22,9 @@ Hardware: [CPU, RAM, GPU, OS]. Date: [fill in].
 | --- | --- | --- |
 | First token | | under 2 s |
 | First audio | | under 3 s |
+
+
+|   Model    | Load (s) | First token (ms, median) | Tokens/s (median) | Valid JSON | Intent correct |
+| ---------- | -------- | ------------------------ | ----------------- | ---------- | -------------- |
+| qwen2.5:3b |   7.4    |            77            |       78.3        |    8/8     |       6/8      |
+|  qwen3:4b  |   6.2    |           174            |       27.6        |    8/8     |       8/8      |

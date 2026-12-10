@@ -94,3 +94,36 @@ class WsTicketResponse(BaseModel):
 class PermissionsResponse(BaseModel):
     role: str
     permissions: list[str]
+
+
+class ModelInfoRead(BaseModel):
+    name: str
+    size_mb: float
+    family: str | None = None
+    parameter_size: str | None = None
+    quantization: str | None = None
+
+
+class ModelsResponse(BaseModel):
+    available: bool  # is Ollama reachable?
+    version: str | None = None
+    current: str
+    current_installed: bool
+    models: list[ModelInfoRead]
+
+
+class SetModelRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=100)
+
+
+class ModelTestRequest(BaseModel):
+    prompt: str = Field(default="Say hello in one short sentence.", min_length=1, max_length=500)
+
+
+class ModelTestResponse(BaseModel):
+    model: str
+    reply: str
+    first_token_ms: float | None
+    total_ms: float
+    tokens_per_second: float
+    completion_tokens: int

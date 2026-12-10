@@ -15,6 +15,7 @@ PERMISSIONS: tuple[str, ...] = (
     "manage_tasks",
     "manage_memories",
     "access_system_info",
+    "manage_models",
 )
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {

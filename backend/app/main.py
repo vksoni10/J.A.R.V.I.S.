@@ -14,11 +14,13 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import __version__
-from app.api import auth, system
+from app.api import auth, models, system
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
 from app.database.database import Database
 from app.database.migrations import head_revision
 from app.exceptions import build_error_response, register_exception_handlers
+from app.llm.model_manager import ModelManager
+from app.llm.ollama_client import OllamaClient
 from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
@@ -97,6 +99,21 @@ async def _check_database(db: Database) -> None:
         logger.info("Database is ready (schema %s)", current)
 
 
+async def _check_llm(manager: ModelManager) -> None:
+    """Report model problems at startup without crashing; chat just reports them when used."""
+    status = await manager.status()
+    if not status.available:
+        logger.warning(
+            "Ollama is not reachable; chat will not work until it is started (ollama serve)"
+        )
+    elif not status.current_installed:
+        logger.warning(
+            "Model %s is not installed. Run: ollama pull %s", status.current, status.current
+        )
+    else:
+        logger.info("Ollama %s is ready (model %s)", status.version, status.current)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(
@@ -106,13 +123,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     db = Database.from_settings(settings)
 
+    llm_client = OllamaClient(
+        settings.ollama_base_url,
+        connect_timeout=settings.request_timeout_seconds,
+        read_timeout=settings.llm_read_timeout_seconds,
+    )
+    model_manager = ModelManager(
+        llm_client, db, default_model=settings.ollama_model, keep_alive=settings.model_keep_alive
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         for directory in runtime_directories(settings):
             directory.mkdir(parents=True, exist_ok=True)
         _log_startup_summary(settings)
         await _check_database(db)
+        await _check_llm(model_manager)
         yield
+        await llm_client.aclose()
         await db.dispose()
         logger.info("%s backend stopped", settings.app_name)
 
@@ -126,6 +154,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
+    app.state.llm = llm_client
+    app.state.models = model_manager
     app.state.login_throttle = LoginThrottle(
         max_failures=settings.login_max_failures,
         window_seconds=settings.login_lockout_minutes * 60,
@@ -148,4 +178,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(system.router)
     app.include_router(auth.router)
+    app.include_router(models.router)
     return app

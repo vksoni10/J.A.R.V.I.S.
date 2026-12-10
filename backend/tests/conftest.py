@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,7 @@ from app.database.migrations import upgrade
 from app.database.models import User
 from app.database.repositories import UserRepository
 from app.main import create_app
+from app.security import authentication
 
 
 @pytest.fixture
@@ -73,3 +75,11 @@ async def make_user(session: AsyncSession) -> Callable[[str | None], Awaitable[U
         return await repo.create(name or f"user{counter['n']}", "not-a-real-hash")
 
     return _make
+
+
+@pytest.fixture
+def cheap_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make password hashing fast for tests that register users (never used in production)."""
+    monkeypatch.setattr(
+        authentication, "_hasher", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    )

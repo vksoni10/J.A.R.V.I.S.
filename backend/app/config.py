@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:3b"
     model_keep_alive: str = "10m"
     request_timeout_seconds: float = Field(default=15, gt=0, le=600)
+    llm_read_timeout_seconds: float = Field(default=300, ge=10, le=3600)
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     whisper_model: str = "base"
     tts_engine: str = "piper"

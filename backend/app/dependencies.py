@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.database.database import Database
 from app.exceptions import AuthenticationError, PermissionDeniedError
+from app.llm.model_manager import ModelManager
 from app.security.authorization import has_permission
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
@@ -55,6 +56,14 @@ def get_auth_service(request: Request, session: SessionDep, settings: SettingsDe
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_model_manager(request: Request) -> ModelManager:
+    manager: ModelManager = request.app.state.models
+    return manager
+
+
+ModelManagerDep = Annotated[ModelManager, Depends(get_model_manager)]
 
 # Adds the "Authorize" button to the interactive API docs and reads the Authorization header.
 bearer_scheme = HTTPBearer(auto_error=False, description="Session token from /api/auth/login")

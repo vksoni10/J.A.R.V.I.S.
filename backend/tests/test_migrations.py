@@ -19,6 +19,7 @@ EXPECTED_TABLES = {
     "messages",
     "settings",
     "audit_log",
+    "auth_sessions",
     "messages_fts",
     "alembic_version",
 }
@@ -35,8 +36,8 @@ def table_names(settings: Settings) -> set[str]:
         connection.close()
 
 
-def test_head_revision_is_the_initial_schema() -> None:
-    assert head_revision() == "0001"
+def test_head_revision_is_the_latest_migration() -> None:
+    assert head_revision() == "0002"
 
 
 def test_upgrade_creates_every_table(settings: Settings) -> None:

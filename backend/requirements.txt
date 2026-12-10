@@ -8,3 +8,4 @@ httpx
 sqlalchemy[asyncio]
 aiosqlite
 alembic
+argon2-cffi

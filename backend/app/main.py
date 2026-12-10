@@ -14,12 +14,14 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import __version__
-from app.api import system
+from app.api import auth, system
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
 from app.database.database import Database
 from app.database.migrations import head_revision
 from app.exceptions import build_error_response, register_exception_handlers
 from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
+from app.security.rate_limit import LoginThrottle
+from app.security.tickets import TicketStore
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +126,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
+    app.state.login_throttle = LoginThrottle(
+        max_failures=settings.login_max_failures,
+        window_seconds=settings.login_lockout_minutes * 60,
+    )
+    app.state.ws_tickets = TicketStore()
 
     # Middleware added last runs first: host check -> CORS -> request context.
     app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
@@ -140,4 +147,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(system.router)
+    app.include_router(auth.router)
     return app

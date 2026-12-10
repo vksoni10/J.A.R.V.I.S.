@@ -57,3 +57,40 @@ class SearchHitRead(BaseModel):
     role: str
     snippet: str
     score: float
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+class TokenResponse(BaseModel):
+    token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+    user: UserRead
+
+
+class AuthStatus(BaseModel):
+    has_users: bool
+    registration_open: bool
+
+
+class WsTicketResponse(BaseModel):
+    ticket: str
+    expires_in_seconds: int
+
+
+class PermissionsResponse(BaseModel):
+    role: str
+    permissions: list[str]

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     allow_non_local_bind: bool = False
     allowed_origins: str = "http://127.0.0.1:5173"
     session_expiry_minutes: int = Field(default=480, ge=5, le=10080)
+    allow_registration: bool = False  # after the first account, are new sign-ups allowed?
+    login_max_failures: int = Field(default=5, ge=1, le=50)
+    login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
     require_approval_for_sensitive_actions: bool = True
 
     # Models

@@ -21,6 +21,7 @@ class JarvisError(Exception):
     status_code: int = 500
     code: str = "internal_error"
     default_message: str = "An internal error occurred."
+    headers: dict[str, str] | None = None  # extra HTTP headers to send with the error
 
     def __init__(self, message: str | None = None, *, details: dict[str, Any] | None = None):
         self.message = message or self.default_message
@@ -37,6 +38,7 @@ class AuthenticationError(JarvisError):
     status_code = 401
     code = "authentication_required"
     default_message = "Authentication is required."
+    headers = {"WWW-Authenticate": "Bearer"}
 
 
 class PermissionDeniedError(JarvisError):
@@ -61,6 +63,16 @@ class ConflictError(JarvisError):
     status_code = 409
     code = "conflict"
     default_message = "The request conflicts with the current state."
+
+
+class TooManyRequestsError(JarvisError):
+    status_code = 429
+    code = "too_many_requests"
+    default_message = "Too many attempts. Please try again later."
+
+    def __init__(self, message: str | None = None, *, retry_after: int = 60) -> None:
+        super().__init__(message)
+        self.headers = {"Retry-After": str(retry_after)}
 
 
 class ServiceUnavailableError(JarvisError):
@@ -96,7 +108,9 @@ async def _jarvis_error_handler(request: Request, exc: Exception) -> JSONRespons
         logger.error("%s: %s", exc.code, exc.message, exc_info=exc)
     else:
         logger.info("%s: %s", exc.code, exc.message)
-    return build_error_response(exc.status_code, exc.code, exc.message, details=exc.details)
+    return build_error_response(
+        exc.status_code, exc.code, exc.message, details=exc.details, headers=exc.headers
+    )
 
 
 async def _http_error_handler(request: Request, exc: Exception) -> JSONResponse:

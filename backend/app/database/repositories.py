@@ -10,9 +10,10 @@ Rules every repository follows:
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +21,7 @@ from app.database.fts import SearchHit, search_messages
 from app.database.models import (
     MESSAGE_ROLES,
     AuditLog,
+    AuthSession,
     ChatSession,
     Conversation,
     Message,
@@ -29,10 +31,7 @@ from app.database.models import (
 )
 from app.exceptions import ConflictError, InvalidInputError, NotFoundError
 from app.monitoring.logger import sanitize
-
-
-def normalize_username(username: str) -> str:
-    return username.strip().lower()
+from app.security.validation import normalize_username
 
 
 def _dump_json(value: Any | None) -> str | None:
@@ -73,6 +72,74 @@ class UserRepository:
     async def record_login(self, user: User) -> None:
         user.last_login_at = utcnow()
         await self.session.flush()
+
+    async def set_password_hash(self, user: User, password_hash: str) -> None:
+        user.password_hash = password_hash
+        await self.session.flush()
+
+
+class AuthSessionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(
+        self,
+        user_id: int,
+        token_hash: str,
+        expires_at: datetime,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> AuthSession:
+        auth_session = AuthSession(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+            ip_address=ip_address,
+            user_agent=(user_agent or "")[:255] or None,
+        )
+        self.session.add(auth_session)
+        await self.session.flush()
+        return auth_session
+
+    async def find_active(self, token_hash: str, now: datetime) -> tuple[AuthSession, User] | None:
+        """The login and its user, if the token is known, not revoked, not expired, user active."""
+        result = await self.session.execute(
+            select(AuthSession, User)
+            .join(User, AuthSession.user_id == User.id)
+            .where(
+                AuthSession.token_hash == token_hash,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > now,
+                User.is_active.is_(True),
+            )
+        )
+        row = result.first()
+        return None if row is None else (row[0], row[1])
+
+    async def revoke(self, auth_session: AuthSession) -> None:
+        auth_session.revoked_at = utcnow()
+        await self.session.flush()
+
+    async def revoke_all_for_user(self, user_id: int, except_id: int | None = None) -> None:
+        stmt = update(AuthSession).where(
+            AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)
+        )
+        if except_id is not None:
+            stmt = stmt.where(AuthSession.id != except_id)
+        await self.session.execute(stmt.values(revoked_at=utcnow()))
+
+    async def touch(self, auth_session: AuthSession) -> None:
+        auth_session.last_seen_at = utcnow()
+        await self.session.flush()
+
+    async def delete_stale(self, before: datetime) -> None:
+        """Remove logins that expired or were revoked before `before`."""
+        await self.session.execute(
+            delete(AuthSession).where(
+                or_(AuthSession.expires_at < before, AuthSession.revoked_at < before)
+            )
+        )
 
 
 class ChatRepository:

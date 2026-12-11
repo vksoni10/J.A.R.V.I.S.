@@ -29,6 +29,10 @@ class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", min_length=1, max_length=200)
 
 
+class ConversationUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
 class ConversationRead(ORMModel):
     id: int
     session_id: int
@@ -127,3 +131,17 @@ class ModelTestResponse(BaseModel):
     total_ms: float
     tokens_per_second: float
     completion_tokens: int
+
+
+class FeedbackRequest(BaseModel):
+    rating: Literal["up", "down"]
+    reason: Literal["wrong", "unhelpful", "slow", "unsafe", "other"] | None = None
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackRead(ORMModel):
+    message_id: int
+    rating: Literal["up", "down"]
+    reason: str | None = None
+    comment: str | None = None
+    created_at: datetime

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -181,7 +181,7 @@ class OllamaClient:
         keep_alive: str | int | None = None,
         format: dict[str, Any] | str | None = None,
         think: bool | None = False,
-    ) -> AsyncIterator[ChatChunk]:
+    ) -> AsyncGenerator[ChatChunk, None]:
         """Stream a reply piece by piece. The final chunk carries the statistics.
 
         If the caller stops iterating early (for example, the user interrupts), the connection

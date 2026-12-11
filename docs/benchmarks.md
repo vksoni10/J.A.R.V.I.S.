@@ -19,7 +19,7 @@ Hardware: [CPU, RAM, GPU, OS]. Date: [fill in].
 ## Latency (Steps 6, 14)
 
 | Measure | Result | Target |
-| --- | --- | --- |
+| ------- | ------ | ------ |
 | First token | | under 2 s |
 | First audio | | under 3 s |
 

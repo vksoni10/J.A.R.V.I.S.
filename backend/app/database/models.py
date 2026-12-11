@@ -137,3 +137,47 @@ class AuditLog(Base):
     details_json: Mapped[str | None] = mapped_column(Text, default=None)
     ip_address: Mapped[str | None] = mapped_column(String(45), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Feedback(Base):
+    """A thumbs up or down on an assistant reply (one per user per message)."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        UniqueConstraint("user_id", "message_id", name="uq_feedback_user_id_message_id"),
+        CheckConstraint("rating IN ('up', 'down')", name="rating_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE"), index=True
+    )
+    rating: Mapped[str] = mapped_column(String(8))
+    reason: Mapped[str | None] = mapped_column(String(16), default=None)
+    comment: Mapped[str | None] = mapped_column(Text, default=None)
+    model: Mapped[str | None] = mapped_column(String(100), default=None)
+    persona_id: Mapped[int | None] = mapped_column(default=None)
+    agent_run_id: Mapped[int | None] = mapped_column(default=None)  # linked in a later step
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AnswerTrace(Base):
+    """How an answer was produced. Starts simple; later steps add tools, sources and memories."""
+
+    __tablename__ = "answer_traces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE"), unique=True
+    )
+    agent_run_id: Mapped[int | None] = mapped_column(default=None)
+    agents_json: Mapped[str] = mapped_column(Text, default="[]")
+    tools_json: Mapped[str] = mapped_column(Text, default="[]")
+    chunks_json: Mapped[str] = mapped_column(Text, default="[]")
+    memories_json: Mapped[str] = mapped_column(Text, default="[]")
+    model: Mapped[str | None] = mapped_column(String(100), default=None)
+    persona_id: Mapped[int | None] = mapped_column(default=None)
+    latency_ms: Mapped[float | None] = mapped_column(default=None)
+    first_token_ms: Mapped[float | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

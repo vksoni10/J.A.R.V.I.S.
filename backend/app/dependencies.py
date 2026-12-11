@@ -17,6 +17,7 @@ from app.security.authorization import has_permission
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.auth_service import AuthContext, AuthService
+from app.services.chat_service import ChatService
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -64,6 +65,14 @@ def get_model_manager(request: Request) -> ModelManager:
 
 
 ModelManagerDep = Annotated[ModelManager, Depends(get_model_manager)]
+
+
+def get_chat_service(request: Request) -> ChatService:
+    service: ChatService = request.app.state.chat
+    return service
+
+
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 
 # Adds the "Authorize" button to the interactive API docs and reads the Authorization header.
 bearer_scheme = HTTPBearer(auto_error=False, description="Session token from /api/auth/login")

@@ -14,7 +14,8 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import __version__
-from app.api import auth, models, system
+from app.api import auth, chat, models, system
+from app.api.ws import ConnectionManager
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
 from app.database.database import Database
 from app.database.migrations import head_revision
@@ -24,6 +25,7 @@ from app.llm.ollama_client import OllamaClient
 from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
+from app.services.chat_service import ChatService
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +140,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             directory.mkdir(parents=True, exist_ok=True)
         _log_startup_summary(settings)
         await _check_database(db)
-        await _check_llm(model_manager)
+        if settings.app_env != "test":  # tests must never depend on a real Ollama
+            await _check_llm(model_manager)
         yield
         await llm_client.aclose()
         await db.dispose()
@@ -156,6 +159,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db = db
     app.state.llm = llm_client
     app.state.models = model_manager
+    app.state.chat = ChatService(db, model_manager, settings)
+    app.state.connections = ConnectionManager(max_per_user=settings.ws_max_connections_per_user)
     app.state.login_throttle = LoginThrottle(
         max_failures=settings.login_max_failures,
         window_seconds=settings.login_lockout_minutes * 60,
@@ -179,4 +184,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system.router)
     app.include_router(auth.router)
     app.include_router(models.router)
+    app.include_router(chat.router)
+    app.include_router(chat.ws_router)
     return app

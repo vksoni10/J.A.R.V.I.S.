@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import statistics
 from collections import deque
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -115,19 +115,25 @@ class ModelManager:
         format: dict[str, Any] | str | None = None,
         model: str | None = None,
         think: bool | None = False,
-    ) -> AsyncIterator[ChatChunk]:
+    ) -> AsyncGenerator[ChatChunk, None]:
         chosen = model or await self.current_model()
-        async for chunk in self.client.chat_stream(
+        inner = self.client.chat_stream(
             chosen,
             messages,
             options=options,
             keep_alive=self.keep_alive,
             format=format,
             think=think,
-        ):
-            if chunk.stats is not None:
-                self._stats.append(chunk.stats)
-            yield chunk
+        )
+        try:
+            async for chunk in inner:
+                if chunk.stats is not None:
+                    self._stats.append(chunk.stats)
+                yield chunk
+        finally:
+            # If the caller stops early (cancel, disconnect), close the connection to Ollama
+            # right away so it stops generating, instead of waiting for garbage collection.
+            await inner.aclose()
 
     async def chat(
         self,

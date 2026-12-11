@@ -20,10 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.fts import SearchHit, search_messages
 from app.database.models import (
     MESSAGE_ROLES,
+    AnswerTrace,
     AuditLog,
     AuthSession,
     ChatSession,
     Conversation,
+    Feedback,
     Message,
     Setting,
     User,
@@ -109,6 +111,23 @@ class AuthSessionRepository:
             .join(User, AuthSession.user_id == User.id)
             .where(
                 AuthSession.token_hash == token_hash,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > now,
+                User.is_active.is_(True),
+            )
+        )
+        row = result.first()
+        return None if row is None else (row[0], row[1])
+
+    async def find_active_by_id(
+        self, auth_session_id: int, now: datetime
+    ) -> tuple[AuthSession, User] | None:
+        """Is this login (looked up by ID, for long-lived connections) still valid?"""
+        result = await self.session.execute(
+            select(AuthSession, User)
+            .join(User, AuthSession.user_id == User.id)
+            .where(
+                AuthSession.id == auth_session_id,
                 AuthSession.revoked_at.is_(None),
                 AuthSession.expires_at > now,
                 User.is_active.is_(True),
@@ -281,6 +300,16 @@ class ChatRepository:
         result = await self.session.execute(stmt)
         return list(reversed(list(result.scalars())))
 
+    async def get_message(self, user_id: int, message_id: int) -> Message | None:
+        """A message, only if it belongs to one of this user's conversations."""
+        result = await self.session.execute(
+            select(Message)
+            .join(Conversation, Message.conversation_id == Conversation.id)
+            .join(ChatSession, Conversation.session_id == ChatSession.id)
+            .where(Message.id == message_id, ChatSession.user_id == user_id)
+        )
+        return result.scalar_one_or_none()
+
     async def search(self, user_id: int, query: str, limit: int = 20) -> list[SearchHit]:
         return await search_messages(self.session, user_id, query, limit)
 
@@ -348,3 +377,85 @@ class AuditRepository:
             stmt.order_by(AuditLog.id.desc()).limit(max(1, min(limit, 500)))
         )
         return list(result.scalars())
+
+
+class FeedbackRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get(self, user_id: int, message_id: int) -> Feedback | None:
+        result = await self.session.execute(
+            select(Feedback).where(Feedback.user_id == user_id, Feedback.message_id == message_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def upsert(
+        self,
+        user_id: int,
+        message: Message,
+        rating: str,
+        *,
+        reason: str | None = None,
+        comment: str | None = None,
+        model: str | None = None,
+    ) -> Feedback:
+        """Rate a message; rating it again replaces the earlier rating."""
+        feedback = await self.get(user_id, message.id)
+        if feedback is None:
+            feedback = Feedback(user_id=user_id, message_id=message.id)
+            self.session.add(feedback)
+        feedback.rating = rating
+        feedback.reason = reason
+        feedback.comment = comment
+        feedback.model = model
+        feedback.persona_id = message.persona_id
+        feedback.created_at = utcnow()
+        await self.session.flush()
+        return feedback
+
+    async def delete(self, user_id: int, message_id: int) -> bool:
+        feedback = await self.get(user_id, message_id)
+        if feedback is None:
+            return False
+        await self.session.delete(feedback)
+        await self.session.flush()
+        return True
+
+
+class TraceRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(
+        self,
+        message_id: int,
+        *,
+        agents: list[str],
+        tools: list[Any] | None = None,
+        chunks: list[Any] | None = None,
+        memories: list[Any] | None = None,
+        model: str | None = None,
+        persona_id: int | None = None,
+        latency_ms: float | None = None,
+        first_token_ms: float | None = None,
+    ) -> AnswerTrace:
+        trace = AnswerTrace(
+            message_id=message_id,
+            agents_json=json.dumps(agents),
+            tools_json=json.dumps(tools or [], default=str),
+            chunks_json=json.dumps(chunks or [], default=str),
+            memories_json=json.dumps(memories or [], default=str),
+            model=model,
+            persona_id=persona_id,
+            latency_ms=latency_ms,
+            first_token_ms=first_token_ms,
+        )
+        self.session.add(trace)
+        await self.session.flush()
+        return trace
+
+    async def get_for_message(self, message_id: int) -> AnswerTrace | None:
+        result = await self.session.execute(
+            select(AnswerTrace).where(AnswerTrace.message_id == message_id)
+        )
+        return result.scalar_one_or_none()

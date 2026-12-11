@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from argon2 import PasswordHasher
+from fake_ollama import FakeOllama
 from fastapi.testclient import TestClient
+from jarvis_env import ChatEnv
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -14,8 +16,11 @@ from app.database.database import Database, sync_database_url
 from app.database.migrations import upgrade
 from app.database.models import User
 from app.database.repositories import UserRepository
+from app.llm.model_manager import ModelManager
+from app.llm.ollama_client import OllamaClient
 from app.main import create_app
 from app.security import authentication
+from app.services.chat_service import ChatService
 
 
 @pytest.fixture
@@ -83,3 +88,19 @@ def cheap_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         authentication, "_hasher", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
     )
+
+
+@pytest.fixture
+def chat_env(migrated_settings: Settings, cheap_hashing: None) -> Iterator[ChatEnv]:
+    settings = migrated_settings.model_copy(
+        update={"allow_registration": True, "ollama_base_url": "http://127.0.0.1:9"}
+    )
+    app = create_app(settings)
+    fake = FakeOllama()
+    ollama = OllamaClient("http://ollama.test", http_client=fake.client())
+    manager = ModelManager(ollama, app.state.db, default_model="qwen2.5:3b", keep_alive="10m")
+    app.state.llm = ollama
+    app.state.models = manager
+    app.state.chat = ChatService(app.state.db, manager, settings)
+    with TestClient(app) as client:
+        yield ChatEnv(client, fake, settings)

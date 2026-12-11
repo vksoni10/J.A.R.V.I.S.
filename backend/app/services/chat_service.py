@@ -1,0 +1,265 @@
+"""One chat turn: save the question, ask the model, stream the answer, save it.
+
+The service knows nothing about WebSockets. It reports progress by calling `emit(event)`, so the
+same code serves the live WebSocket (events become frames) and the plain REST endpoint
+(events are ignored). It raises JarvisError on failure; callers decide how to show it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from app.config import Settings
+from app.database.database import Database
+from app.database.models import Conversation, Message, utcnow
+from app.database.repositories import AuthSessionRepository, ChatRepository, TraceRepository
+from app.database.schemas import ConversationRead, MessageRead
+from app.exceptions import AuthenticationError, InvalidInputError, JarvisError, LlmError
+from app.llm.model_manager import ModelManager
+from app.llm.prompts import build_system_prompt
+from app.llm.token_counter import trim_to_budget
+from app.llm.types import ChatMessage, ChatOptions, ChatStats
+
+logger = logging.getLogger(__name__)
+
+Emit = Callable[[dict[str, Any]], Awaitable[None]]
+
+DEFAULT_TITLE = "New conversation"
+MAX_MESSAGE_CHARS = 20_000
+REPLY_RESERVE_TOKENS = 1024  # room left in the context window for the model's answer
+
+_MARKUP = re.compile(r"[`*_#>\[\]]+")
+
+
+def make_title(text: str, limit: int = 60) -> str:
+    """A short conversation title from the first message."""
+    cleaned = " ".join(_MARKUP.sub(" ", text).split())
+    if not cleaned:
+        return DEFAULT_TITLE
+    if len(cleaned) <= limit:
+        return cleaned
+    cut = cleaned[:limit].rsplit(" ", 1)[0] or cleaned[:limit]
+    return cut.rstrip(".,;:!?-") + "..."
+
+
+@dataclass(frozen=True)
+class ChatIdentity:
+    """Who is chatting and through which login (re-checked on every message)."""
+
+    user_id: int
+    username: str
+    auth_session_id: int
+
+
+@dataclass(frozen=True)
+class TurnResult:
+    conversation: Conversation
+    user_message: Message
+    assistant_message: Message | None
+    cancelled: bool = False
+
+
+async def _discard(_event: dict[str, Any]) -> None:
+    return None
+
+
+def _json(model: Any, schema: Any) -> dict[str, Any]:
+    return schema.model_validate(model).model_dump(mode="json")
+
+
+def _stats_payload(stats: ChatStats) -> dict[str, Any]:
+    return {
+        "model": stats.model,
+        "completion_tokens": stats.completion_tokens,
+        "first_token_ms": None if stats.first_token_ms is None else round(stats.first_token_ms, 1),
+        "total_ms": round(stats.total_ms, 1),
+        "tokens_per_second": round(stats.tokens_per_second, 1),
+    }
+
+
+class ChatService:
+    def __init__(self, db: Database, manager: ModelManager, settings: Settings) -> None:
+        self.db = db
+        self.manager = manager
+        self.settings = settings
+
+    async def run_turn(
+        self,
+        identity: ChatIdentity,
+        conversation_id: int | None,
+        content: str,
+        *,
+        emit: Emit | None = None,
+        cancel: asyncio.Event | None = None,
+    ) -> TurnResult:
+        """Handle one question. Pass conversation_id=None to start a new conversation."""
+        send = emit or _discard
+        stop = cancel or asyncio.Event()
+        text = content.strip()
+        if not text:
+            raise InvalidInputError("The message cannot be empty.")
+        if len(text) > MAX_MESSAGE_CHARS:
+            raise InvalidInputError(
+                f"The message is too long (limit {MAX_MESSAGE_CHARS} characters)."
+            )
+
+        async with self.db.session() as session:
+            await self._require_login(session, identity)
+            chat = ChatRepository(session)
+
+            created = conversation_id is None
+            if conversation_id is None:
+                conversation = await chat.create_conversation(identity.user_id)
+            else:
+                conversation = await chat.require_conversation(identity.user_id, conversation_id)
+            user_message = await chat.add_message(identity.user_id, conversation.id, "user", text)
+            if conversation.title == DEFAULT_TITLE:
+                conversation.title = make_title(text)
+            await session.commit()  # the question is saved even if the model then fails
+
+            if created:
+                await self._emit(
+                    send,
+                    {"type": "conversation", "conversation": _json(conversation, ConversationRead)},
+                )
+            await self._emit(
+                send, {"type": "message_saved", "message": _json(user_message, MessageRead)}
+            )
+
+            prompt = await self._build_prompt(chat, identity, conversation.id)
+            await (
+                session.commit()
+            )  # end the read transaction: no connection is held while the model thinks
+            reply, stats, cancelled, error = await self._stream_reply(prompt, send, stop)
+
+            assistant: Message | None = None
+            if reply:
+                model_name = stats.model if stats else await self.manager.current_model()
+                metadata: dict[str, Any] = {"model": model_name}
+                if stats:
+                    metadata.update(
+                        first_token_ms=stats.first_token_ms,
+                        total_ms=round(stats.total_ms, 1),
+                        tokens_per_second=round(stats.tokens_per_second, 1),
+                    )
+                if cancelled:
+                    metadata["cancelled"] = True
+                if error:
+                    metadata["error"] = error.code
+                assistant = await chat.add_message(
+                    identity.user_id,
+                    conversation.id,
+                    "assistant",
+                    reply,
+                    token_count=stats.completion_tokens if stats else None,
+                    agent_name="chat",
+                    metadata=metadata,
+                )
+                await TraceRepository(session).create(
+                    assistant.id,
+                    agents=["chat"],
+                    model=model_name,
+                    latency_ms=stats.total_ms if stats else None,
+                    first_token_ms=stats.first_token_ms if stats else None,
+                )
+                await session.commit()
+
+            if error is not None:
+                raise error
+            if assistant is None and not cancelled:
+                raise LlmError("The model returned an empty reply.")
+
+            if cancelled:
+                await self._emit(
+                    send,
+                    {
+                        "type": "cancelled",
+                        "message": _json(assistant, MessageRead) if assistant else None,
+                    },
+                )
+            else:
+                assert assistant is not None
+                await self._emit(
+                    send,
+                    {
+                        "type": "done",
+                        "message": _json(assistant, MessageRead),
+                        "stats": _stats_payload(stats) if stats else None,
+                    },
+                )
+            return TurnResult(conversation, user_message, assistant, cancelled)
+
+    # --- helpers --------------------------------------------------------------------------
+
+    async def _require_login(self, session: Any, identity: ChatIdentity) -> None:
+        found = await AuthSessionRepository(session).find_active_by_id(
+            identity.auth_session_id, utcnow()
+        )
+        if found is None or found[1].id != identity.user_id:
+            raise AuthenticationError("Your session has expired. Please log in again.")
+
+    async def _build_prompt(
+        self, chat: ChatRepository, identity: ChatIdentity, conversation_id: int
+    ) -> list[ChatMessage]:
+        rows = await chat.list_messages(
+            identity.user_id, conversation_id, limit=self.settings.chat_history_messages
+        )
+        history = [ChatMessage(m.role, m.content) for m in rows if m.role in ("user", "assistant")]
+        system = ChatMessage("system", build_system_prompt(user_name=identity.username))
+        budget = max(512, self.settings.chat_context_tokens - REPLY_RESERVE_TOKENS)
+        return trim_to_budget([system, *history], budget)
+
+    async def _emit(self, send: Emit, event: dict[str, Any]) -> bool:
+        """Send an event; False means the other side is gone."""
+        try:
+            await send(event)
+        except Exception:
+            logger.debug("Could not deliver %s event (client gone?)", event.get("type"))
+            return False
+        return True
+
+    async def _stream_reply(
+        self, prompt: list[ChatMessage], send: Emit, stop: asyncio.Event
+    ) -> tuple[str, ChatStats | None, bool, JarvisError | None]:
+        """Stream the model's answer. Returns (text, stats, cancelled, error)."""
+        parts: list[str] = []
+        stats: ChatStats | None = None
+        cancelled = False
+        error: JarvisError | None = None
+        stream = self.manager.chat_stream(
+            prompt, options=ChatOptions(num_ctx=self.settings.chat_context_tokens)
+        )
+        cancel_waiter = asyncio.ensure_future(stop.wait())
+        try:
+            while True:
+                next_chunk = asyncio.ensure_future(stream.__anext__())
+                await asyncio.wait({next_chunk, cancel_waiter}, return_when=asyncio.FIRST_COMPLETED)
+                if stop.is_set():  # checked first, so a cancel wins over a chunk that is ready too
+                    next_chunk.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, StopAsyncIteration, Exception):
+                        await next_chunk
+                    cancelled = True
+                    break
+                try:
+                    chunk = next_chunk.result()
+                except StopAsyncIteration:
+                    break
+                if chunk.content:
+                    parts.append(chunk.content)
+                    if not await self._emit(send, {"type": "token", "content": chunk.content}):
+                        cancelled = True  # the client went away; stop generating
+                        break
+                if chunk.stats is not None:
+                    stats = chunk.stats
+        except JarvisError as exc:
+            error = exc
+        finally:
+            cancel_waiter.cancel()
+            await stream.aclose()
+        return "".join(parts).strip(), stats, cancelled, error

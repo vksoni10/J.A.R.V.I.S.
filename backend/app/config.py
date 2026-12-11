@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     model_keep_alive: str = "10m"
     request_timeout_seconds: float = Field(default=15, gt=0, le=600)
     llm_read_timeout_seconds: float = Field(default=300, ge=10, le=3600)
+    chat_context_tokens: int = Field(default=4096, ge=1024, le=131072)
+    chat_history_messages: int = Field(default=40, ge=2, le=500)
+    ws_max_connections_per_user: int = Field(default=5, ge=1, le=50)
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     whisper_model: str = "base"
     tts_engine: str = "piper"

@@ -1,0 +1,94 @@
+// A small client for the JARVIS backend. Plain JavaScript (no React) so it is easy to test.
+
+export class ApiError extends Error {
+  constructor(status, code, message, details = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status; // HTTP status, or 0 when the server could not be reached
+    this.code = code; // machine-readable, e.g. "authentication_required"
+    this.details = details;
+  }
+}
+
+function buildQuery(query) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function createApi({
+  fetchImpl = (...args) => fetch(...args),
+  getToken = () => null,
+  onUnauthorized = () => {},
+} = {}) {
+  async function request(path, { method = "GET", body, query, auth = true } = {}) {
+    const headers = { Accept: "application/json" };
+    const token = auth ? getToken() : null;
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let payload;
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+      response = await fetchImpl(`${path}${buildQuery(query)}`, { method, headers, body: payload });
+    } catch {
+      throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?");
+    }
+
+    if (response.status === 204) return null;
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (response.ok) return data;
+
+    const problem = data?.error;
+    const error = new ApiError(
+      response.status,
+      problem?.code ?? `http_${response.status}`,
+      problem?.message ?? `The request failed (${response.status}).`,
+      problem?.details ?? null,
+    );
+    // A 401 on a call that sent a token means that login is no longer valid.
+    if (response.status === 401 && token) onUnauthorized(error);
+    throw error;
+  }
+
+  const id = encodeURIComponent;
+  return {
+    request,
+    // accounts
+    authStatus: () => request("/api/auth/status", { auth: false }),
+    register: (username, password) =>
+      request("/api/auth/register", { method: "POST", body: { username, password }, auth: false }),
+    login: (username, password) =>
+      request("/api/auth/login", { method: "POST", body: { username, password }, auth: false }),
+    me: () => request("/api/auth/me"),
+    logout: () => request("/api/auth/logout", { method: "POST" }),
+    wsTicket: () => request("/api/auth/ws-ticket", { method: "POST" }),
+    // conversations
+    listConversations: ({ limit = 50, offset = 0 } = {}) =>
+      request("/api/conversations", { query: { limit, offset } }),
+    createConversation: (title) =>
+      request("/api/conversations", { method: "POST", body: title ? { title } : {} }),
+    renameConversation: (conversationId, title) =>
+      request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
+    deleteConversation: (conversationId) =>
+      request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
+    listMessages: (conversationId, { limit = 100, beforeId } = {}) =>
+      request(`/api/conversations/${id(conversationId)}/messages`, {
+        query: { limit, before_id: beforeId },
+      }),
+    searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
+    // models
+    listModels: () => request("/api/models"),
+  };
+}

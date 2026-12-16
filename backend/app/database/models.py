@@ -10,7 +10,8 @@ Notes:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import threading
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -28,8 +29,24 @@ NAMING_CONVENTION = {
 MESSAGE_ROLES = ("user", "assistant", "system", "tool")
 
 
+_last_timestamp = datetime.min.replace(tzinfo=UTC)
+_timestamp_lock = threading.Lock()
+
+
 def utcnow() -> datetime:
-    return datetime.now(UTC)
+    """The current UTC time, guaranteed to be later than every earlier call.
+
+    Some clocks (notably Windows') only tick every ~15 ms, so two events in quick succession
+    could get the same timestamp and sort in the wrong order. Nudging a repeated value forward
+    by one microsecond keeps "most recent first" correct.
+    """
+    global _last_timestamp
+    now = datetime.now(UTC)
+    with _timestamp_lock:
+        if now <= _last_timestamp:
+            now = _last_timestamp + timedelta(microseconds=1)
+        _last_timestamp = now
+    return now
 
 
 class Base(DeclarativeBase):

@@ -6,7 +6,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +14,10 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import __version__
+from app.agents.checkpointer import open_checkpointer
+from app.agents.graph import Orchestrator
+from app.agents.state import AgentRegistry
+from app.agents.supervisor import Supervisor
 from app.api import auth, chat, models, system
 from app.api.ws import ConnectionManager
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
@@ -101,6 +105,22 @@ async def _check_database(db: Database) -> None:
         logger.info("Database is ready (schema %s)", current)
 
 
+async def _open_checkpoints(
+    stack: AsyncExitStack, settings: Settings, orchestrator: Orchestrator
+) -> None:
+    """Start saving agent progress to disk. A problem here must not stop JARVIS starting."""
+    path = settings.resolve_path(settings.checkpoint_database)
+    try:
+        saver = await stack.enter_async_context(open_checkpointer(path))
+    except Exception:
+        logger.warning(
+            "Could not open the checkpoint database; continuing without it", exc_info=True
+        )
+        return
+    orchestrator.attach_checkpointer(saver)
+    logger.info("Agent progress is saved to %s", path)
+
+
 async def _check_llm(manager: ModelManager) -> None:
     """Report model problems at startup without crashing; chat just reports them when used."""
     status = await manager.status()
@@ -134,6 +154,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         llm_client, db, default_model=settings.ollama_model, keep_alive=settings.model_keep_alive
     )
 
+    registry = AgentRegistry()
+    supervisor = Supervisor(
+        backend=model_manager,
+        confidence_threshold=settings.router_confidence_threshold,
+        model=settings.router_model or None,
+        # Asking the model only helps once there is more than one agent to choose between.
+        llm_enabled=lambda: settings.router_use_llm and registry.has_alternatives(),
+    )
+    orchestrator = Orchestrator(supervisor, registry)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         for directory in runtime_directories(settings):
@@ -142,7 +172,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await _check_database(db)
         if settings.app_env != "test":  # tests must never depend on a real Ollama
             await _check_llm(model_manager)
-        yield
+        async with AsyncExitStack() as stack:
+            if settings.enable_agent_checkpoints and settings.app_env != "test":
+                await _open_checkpoints(stack, settings, orchestrator)
+            yield
         await llm_client.aclose()
         await db.dispose()
         logger.info("%s backend stopped", settings.app_name)
@@ -159,7 +192,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db = db
     app.state.llm = llm_client
     app.state.models = model_manager
-    app.state.chat = ChatService(db, model_manager, settings)
+    app.state.registry = registry
+    app.state.orchestrator = orchestrator
+    app.state.chat = ChatService(db, model_manager, settings, orchestrator)
     app.state.connections = ConnectionManager(max_per_user=settings.ws_max_connections_per_user)
     app.state.login_throttle = LoginThrottle(
         max_failures=settings.login_max_failures,

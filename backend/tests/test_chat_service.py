@@ -121,7 +121,8 @@ async def test_an_answer_trace_is_recorded(db: Database, migrated_settings: Sett
     async with db.session() as session:
         trace = await TraceRepository(session).get_for_message(result.assistant_message.id)
     assert trace is not None
-    assert json.loads(trace.agents_json) == ["chat"] and json.loads(trace.tools_json) == []
+    assert json.loads(trace.agents_json) == ["router", "chat"]  # the router, then the chat agent
+    assert json.loads(trace.tools_json) == []
     assert trace.model == "qwen2.5:3b" and trace.latency_ms is not None
 
 

@@ -1,0 +1,225 @@
+{
+  "description": "Hold-out set: written after the rules were finished, never used to tune them.",
+  "cases": [
+    {
+      "text": "Hey there!",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "I've had a rough day, any advice on relaxing?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "What's the capital of Australia?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Can you explain what a black hole is in simple terms?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Write me a short poem about the monsoon",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Is it better to learn guitar or piano first?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "How do vaccines work?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "That's hilarious, thank you!",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "What's happening with the stock market right now?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Find me reviews of the Sony WH-1000XM5 headphones",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "How much does a flight from Delhi to Goa cost this month?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "What did the Prime Minister announce this morning?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Is there any recent news on quantum computing breakthroughs?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Where can I watch the new season of that show online?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Which clauses in my lease mention subletting?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Give me a summary of the slides I uploaded last week",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "What were the action items in the meeting minutes I saved?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Look through my files for anything about the Mumbai trip budget",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Does my insurance policy cover dental?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Put 'buy a birthday gift' on my list for Saturday",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Don't let me forget the electricity bill on the 5th",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Which of my to-dos are overdue?",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Block out Wednesday afternoon for deep work",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Cancel my reminder about the gym",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Can you start Spotify for me?",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Sort my Desktop into folders by file type",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Show me what's inside my Documents folder",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Please close all the windows",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Move last month's invoices into the Finance folder",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "My for loop never ends, what am I doing wrong?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Write a bash one-liner to count lines in all .txt files",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "What's the best way to structure a Flask project?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Explain the difference between a process and a thread",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Why does my React component keep re-rendering?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Optimise this query, it takes ten seconds to run",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "I'm allergic to peanuts, keep that in mind",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "What's my sister's name again?",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Please forget everything I told you about my old job",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Note that I wake up at 6 every day",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Do you know my favourite colour?",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Look up the best laptops under 60000 and make a comparison table I can save",
+      "intent": "research",
+      "needs_plan": true
+    },
+    {
+      "text": "Check my uploaded invoice then email me the total",
+      "intent": "documents",
+      "needs_plan": true
+    },
+    {
+      "text": "Clean up my Downloads folder, then list what you deleted",
+      "intent": "computer",
+      "needs_plan": true
+    },
+    {
+      "text": "Search for flights to Goa and add the cheapest to my tasks",
+      "intent": "research",
+      "needs_plan": true
+    }
+  ]
+}

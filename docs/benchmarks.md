@@ -28,3 +28,27 @@ Hardware: [CPU, RAM, GPU, OS]. Date: [fill in].
 | ---------- | -------- | ------------------------ | ----------------- | ---------- | -------------- |
 | qwen2.5:3b |   7.4    |            77            |       78.3        |    8/8     |       6/8      |
 |  qwen3:4b  |   6.2    |           174            |       27.6        |    8/8     |       8/8      |
+
+
+model         mode    set      intent accuracy     plan flag   model calls  avg model time
+-             rules   dev      62/62 (100%)        62/62       0            -
+-             rules   holdout  25/44 (57%)         44/44       0            -
+qwen2.5:3b    llm     dev      46/62 (74%)         62/62       62           1432 ms
+qwen2.5:3b    llm     holdout  23/44 (52%)         44/44       44           254 ms
+qwen2.5:3b    hybrid  dev      58/62 (94%)         62/62       6            250 ms
+qwen2.5:3b    hybrid  holdout  28/44 (64%)         44/44       30           250 ms
+-             rules   dev      62/62 (100%)        62/62       0            -
+-             rules   holdout  25/44 (57%)         44/44       0            -
+qwen3:4b      llm     dev      53/62 (85%)         62/62       62           1588 ms
+qwen3:4b      llm     holdout  36/44 (82%)         44/44       44           959 ms
+qwen3:4b      hybrid  dev      58/62 (94%)         62/62       6            977 ms
+qwen3:4b      hybrid  holdout  37/44 (84%)         44/44       30           972 ms
+
+
+
+## Request routing (hold-out set, 44 requests)
+|   Model    | Mode   | Accuracy | Time per model call |
+| ---------- | ------ | -------- | ------------------- |
+| rules only | ------ |   57%    |       none          |
+| qwen2.5:3b | hybrid |   82%    |      ~240 ms        |
+| qwen3:4b   | hybrid |   95%    |      ~1,110 ms      |

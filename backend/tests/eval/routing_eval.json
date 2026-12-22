@@ -1,0 +1,315 @@
+{
+  "description": "Development set: used while building the rules. See routing_holdout.json for unseen examples.",
+  "cases": [
+    {
+      "text": "Hi JARVIS, how are you today?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Tell me a joke about programmers",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "What's the difference between a virus and a bacterium?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Explain how transformer architecture works",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Thanks, that was really helpful",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Why is the sky blue?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Can you recommend a good book on stoicism?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "What do you think about electric cars?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Good night!",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "Who are you and what can you do?",
+      "intent": "chat",
+      "needs_plan": false
+    },
+    {
+      "text": "What's the latest news about open source language models?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Search the web for the best hiking trails near Pune",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Look up the current price of gold",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Who won the cricket match yesterday?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Find recent developments in AI agents",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "What's the weather forecast for Jaipur this weekend?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Research the pros and cons of SQLite versus PostgreSQL",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "What are people saying online about the new iPhone?",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Check the latest release notes for Python 3.13",
+      "intent": "research",
+      "needs_plan": false
+    },
+    {
+      "text": "Summarize the PDF I uploaded",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "What does my contract say about termination?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "According to my notes, what did we decide about the budget?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Find the section on pricing in the uploaded proposal",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Compare the two reports I added to the knowledge base",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "In the document I shared, what are the main risks?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Pull out the key dates from my resume",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "What does the paper say about retrieval augmented generation?",
+      "intent": "documents",
+      "needs_plan": false
+    },
+    {
+      "text": "Remind me to call mom tomorrow at 6pm",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Add a task: finish the quarterly report by Friday",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "What tasks do I have today?",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Mark the grocery shopping task as done",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "What's due this week?",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Set a reminder for my dentist appointment on Monday",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Show me my to-do list sorted by priority",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Schedule a review meeting for next Tuesday",
+      "intent": "tasks",
+      "needs_plan": false
+    },
+    {
+      "text": "Open the calculator",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Organize the files in my Downloads folder",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Launch Chrome",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Find all PDF files on my desktop",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Create a new folder called Projects in Documents",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Take a screenshot of my screen",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Rename the photos in my Pictures folder by date",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Copy this text to the clipboard",
+      "intent": "computer",
+      "needs_plan": false
+    },
+    {
+      "text": "Write a Python function that reverses a linked list",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Why am I getting IndexError: list index out of range?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Explain how binary search works",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Convert this SQL query to use a JOIN",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Review my JavaScript code for bugs",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "How do I write a unit test for this class?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "What is the time complexity of quicksort?",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Fix this regex so it matches email addresses",
+      "intent": "coding",
+      "needs_plan": false
+    },
+    {
+      "text": "Remember that I prefer Python for backend work",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Do you remember what I told you about my sister?",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "What's my favorite programming language?",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Forget what I said about the project deadline",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "My name is Vansh, please remember it",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "From now on, call me boss",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "What did I tell you yesterday about my trip?",
+      "intent": "memory",
+      "needs_plan": false
+    },
+    {
+      "text": "Research LangGraph, summarize its architecture and save the report as a Markdown file",
+      "intent": "research",
+      "needs_plan": true
+    },
+    {
+      "text": "Find the latest news on AI agents and then add a task to read the best article",
+      "intent": "research",
+      "needs_plan": true
+    },
+    {
+      "text": "Organize my Downloads folder and then tell me what you moved",
+      "intent": "computer",
+      "needs_plan": true
+    },
+    {
+      "text": "Summarize my uploaded contract, then remind me to review it on Friday",
+      "intent": "documents",
+      "needs_plan": true
+    }
+  ]
+}

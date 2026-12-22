@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from app.agents.graph import FALLBACK_ROUTE, Orchestrator, RouteResult
 from app.config import Settings
 from app.database.database import Database
 from app.database.models import Conversation, Message, utcnow
@@ -84,10 +85,18 @@ def _stats_payload(stats: ChatStats) -> dict[str, Any]:
 
 
 class ChatService:
-    def __init__(self, db: Database, manager: ModelManager, settings: Settings) -> None:
+    def __init__(
+        self,
+        db: Database,
+        manager: ModelManager,
+        settings: Settings,
+        orchestrator: Orchestrator | None = None,
+    ) -> None:
         self.db = db
         self.manager = manager
         self.settings = settings
+        # Without one, requests are classified by the fast rules alone (no model calls).
+        self.orchestrator = orchestrator or Orchestrator()
 
     async def run_turn(
         self,
@@ -132,16 +141,27 @@ class ChatService:
                 send, {"type": "message_saved", "message": _json(user_message, MessageRead)}
             )
 
-            prompt = await self._build_prompt(chat, identity, conversation.id)
+            history = await self._load_history(chat, identity, conversation.id)
             await (
                 session.commit()
             )  # end the read transaction: no connection is held while the model thinks
+            route = await self._route(identity, conversation.id, text, history[:-1])
+            await self._emit(send, route.as_event())
+            prompt = self._make_prompt(identity, history, route.capability_notice)
             reply, stats, cancelled, error = await self._stream_reply(prompt, send, stop)
 
             assistant: Message | None = None
             if reply:
                 model_name = stats.model if stats else await self.manager.current_model()
-                metadata: dict[str, Any] = {"model": model_name}
+                metadata: dict[str, Any] = {
+                    "model": model_name,
+                    "route": {
+                        "intent": route.intent,
+                        "agent": route.selected_agent,
+                        "confidence": round(route.confidence, 2),
+                        "source": route.source,
+                    },
+                }
                 if stats:
                     metadata.update(
                         first_token_ms=stats.first_token_ms,
@@ -163,7 +183,7 @@ class ChatService:
                 )
                 await TraceRepository(session).create(
                     assistant.id,
-                    agents=["chat"],
+                    agents=["router", route.selected_agent],
                     model=model_name,
                     latency_ms=stats.total_ms if stats else None,
                     first_token_ms=stats.first_token_ms if stats else None,
@@ -204,16 +224,38 @@ class ChatService:
         if found is None or found[1].id != identity.user_id:
             raise AuthenticationError("Your session has expired. Please log in again.")
 
-    async def _build_prompt(
+    async def _load_history(
         self, chat: ChatRepository, identity: ChatIdentity, conversation_id: int
     ) -> list[ChatMessage]:
         rows = await chat.list_messages(
             identity.user_id, conversation_id, limit=self.settings.chat_history_messages
         )
-        history = [ChatMessage(m.role, m.content) for m in rows if m.role in ("user", "assistant")]
-        system = ChatMessage("system", build_system_prompt(user_name=identity.username))
+        return [ChatMessage(m.role, m.content) for m in rows if m.role in ("user", "assistant")]
+
+    def _make_prompt(
+        self, identity: ChatIdentity, history: list[ChatMessage], notice: str | None
+    ) -> list[ChatMessage]:
+        system_text = build_system_prompt(user_name=identity.username)
+        if notice:
+            # Tells the model honestly what JARVIS cannot do yet, so it never pretends.
+            system_text += f"\n\nNote for this reply: {notice}"
         budget = max(512, self.settings.chat_context_tokens - REPLY_RESERVE_TOKENS)
-        return trim_to_budget([system, *history], budget)
+        return trim_to_budget([ChatMessage("system", system_text), *history], budget)
+
+    async def _route(
+        self, identity: ChatIdentity, conversation_id: int, text: str, history: list[ChatMessage]
+    ) -> RouteResult:
+        """Decide what the message is about. A routing problem must never block a conversation."""
+        try:
+            return await self.orchestrator.route(
+                user_id=identity.user_id,
+                conversation_id=conversation_id,
+                text=text,
+                history=history,
+            )
+        except Exception:
+            logger.exception("Routing failed; treating the message as plain chat")
+            return FALLBACK_ROUTE
 
     async def _emit(self, send: Emit, event: dict[str, Any]) -> bool:
         """Send an event; False means the other side is gone."""

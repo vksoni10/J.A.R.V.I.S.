@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import statistics
 from collections import deque
@@ -155,9 +156,17 @@ class ModelManager:
         return ChatResult(content="".join(parts), stats=stats)
 
     async def structured(
-        self, messages: Sequence[ChatMessage], model_cls: type[T], *, max_repairs: int = 1
+        self,
+        messages: Sequence[ChatMessage],
+        model_cls: type[T],
+        *,
+        max_repairs: int = 1,
+        model: str | None = None,
     ) -> T:
-        return await generate_structured(self.chat, messages, model_cls, max_repairs=max_repairs)
+        """Get a validated object from the model. `model` picks a different model than the
+        current chat model (for example a faster one for classifying requests)."""
+        chat = self.chat if model is None else functools.partial(self.chat, model=model)
+        return await generate_structured(chat, messages, model_cls, max_repairs=max_repairs)
 
     async def unload_current(self) -> None:
         await self.client.unload(await self.current_model())

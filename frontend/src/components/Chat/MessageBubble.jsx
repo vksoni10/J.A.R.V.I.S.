@@ -28,7 +28,7 @@ const markdownComponents = {
   ),
 };
 
-export default function MessageBubble({ messageRole, content, createdAt, streaming = false }) {
+export default function MessageBubble({ messageRole, content, createdAt, citations = [], streaming = false }) {
   const isUser = messageRole === "user";
   const label = isUser ? "You" : "JARVIS";
   const time = createdAt ? formatRelativeTime(createdAt) : "";
@@ -52,6 +52,16 @@ export default function MessageBubble({ messageRole, content, createdAt, streami
         ) : content ? (
           <div className="markdown break-words">
             <ReactMarkdown components={markdownComponents}>{content}</ReactMarkdown>
+            {citations.length > 0 && (
+              <aside className="mt-3 border-t border-hud-border pt-2 text-xs text-hud-muted" aria-label="Sources">
+                <p className="font-semibold">Sources</p>
+                <ul className="list-inside list-disc">
+                  {citations.map((source, index) => (
+                    <li key={`${source.document_id}-${index}`}>{source.filename}{source.page ? `, page ${source.page}` : ""}</li>
+                  ))}
+                </ul>
+              </aside>
+            )}
           </div>
         ) : (
           streaming && (

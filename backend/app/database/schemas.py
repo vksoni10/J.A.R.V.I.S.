@@ -53,6 +53,7 @@ class MessageRead(ORMModel):
     created_at: datetime
     token_count: int | None = None
     agent_name: str | None = None
+    citations: list[dict[str, object]] = Field(default_factory=list)
 
 
 class SearchHitRead(BaseModel):

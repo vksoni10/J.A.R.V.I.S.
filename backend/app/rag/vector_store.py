@@ -60,3 +60,23 @@ class DocumentVectorStore:
                     ]
                 }
             )
+
+    def search(
+        self, *, user_id: int, query: str, embedding: list[float], limit: int = 8
+    ) -> list[dict[str, Any]]:
+        """Return user-scoped vector candidates with their source metadata."""
+        with self._lock:
+            result = self._collection.query(
+                query_embeddings=cast(Any, [embedding]),
+                n_results=limit,
+                where={"user_id": str(user_id)},
+                include=["documents", "metadatas", "distances"],
+            )
+        documents = (result.get("documents") or [[]])[0]
+        metadatas = (result.get("metadatas") or [[]])[0]
+        distances = (result.get("distances") or [[]])[0]
+        return [
+            {"text": text, "metadata": metadata or {}, "distance": distance}
+            for text, metadata, distance in zip(documents, metadatas, distances, strict=True)
+            if text
+        ]

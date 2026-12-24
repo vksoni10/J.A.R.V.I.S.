@@ -209,9 +209,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.registry = registry
     app.state.tools = tools
     app.state.orchestrator = orchestrator
-    app.state.chat = ChatService(db, model_manager, settings, orchestrator)
     app.state.voice = VoiceService(settings)
     app.state.documents = DocumentService(db, settings)
+    app.state.chat = ChatService(db, model_manager, settings, orchestrator, app.state.documents)
     app.state.connections = ConnectionManager(max_per_user=settings.ws_max_connections_per_user)
     app.state.login_throttle = LoginThrottle(
         max_failures=settings.login_max_failures,

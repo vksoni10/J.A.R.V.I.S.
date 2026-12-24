@@ -52,6 +52,19 @@ def identity_from(context: AuthContext) -> ChatIdentity:
     )
 
 
+def message_read(row: Any) -> MessageRead:
+    """Expose stored source citations with a typed message response."""
+    message = MessageRead.model_validate(row)
+    raw_metadata = getattr(row, "metadata_json", None)
+    if raw_metadata:
+        try:
+            citations = json.loads(raw_metadata).get("citations", [])
+        except (TypeError, ValueError):
+            citations = []
+        return message.model_copy(update={"citations": citations})
+    return message
+
+
 # --- conversations ------------------------------------------------------------------------
 
 
@@ -120,7 +133,7 @@ async def list_messages(
     rows = await ChatRepository(session).list_messages(
         context.user.id, conversation_id, limit=limit, before_id=before_id
     )
-    return [MessageRead.model_validate(row) for row in rows]
+    return [message_read(row) for row in rows]
 
 
 @router.post(
@@ -133,7 +146,7 @@ async def send_message(
     result = await chat.run_turn(identity_from(context), conversation_id, body.content)
     if result.assistant_message is None:
         raise LlmError("The model returned an empty reply.")
-    return MessageRead.model_validate(result.assistant_message)
+    return message_read(result.assistant_message)
 
 
 @router.get("/search/messages", response_model=list[SearchHitRead])

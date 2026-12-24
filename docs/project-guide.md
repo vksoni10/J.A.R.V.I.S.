@@ -14,7 +14,8 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Current step: Step 16, RAG ingestion. The local API accepts private PDF, DOCX, TXT and Markdown
+- Steps 16–17 are implemented on branch `v1` and await commits. The local API accepts private PDF,
+  DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
   and SQLite row. Step 17 adds hybrid retrieval and document answers; Step 18 adds browser screens.
@@ -169,8 +170,9 @@ The model and package setup may download dependencies and the embedding model on
 present locally, parsing, embeddings, vectors and document storage run on this PC without a hosted
 service. Chroma and MiniLM are Apache-2.0; pypdf is BSD-3-Clause, python-docx and the text splitter
 are MIT, and pypdfium2 uses BSD-3-Clause/Apache-2.0 components. Tesseract is a separate free local
-program required only for scanned pages. The upload endpoint does not make document contents
-available to chat yet; retrieval and citations are Step 17, and browser management is Step 18.
+program required only for scanned pages. Retrieved chunks now ground chat answers, with citation
+metadata persisted alongside assistant messages and source filenames and pages shown in chat.
+Browser document management remains Step 18.
 
 From the repository root, install the Python additions and update the SQLite schema with:
 

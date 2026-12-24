@@ -145,6 +145,43 @@ class DocumentService:
         async with self.db.session_scope() as session:
             return await DocumentRepository(session).list(user_id)
 
+    async def retrieve(self, user_id: int, query: str, limit: int = 5) -> list[dict[str, Any]]:
+        """Blend local vector similarity with lexical overlap and attach owned source names."""
+        query_terms = set(re.findall(r"[\w]{2,}", query.casefold()))
+        if not query_terms:
+            return []
+        vector = await asyncio.to_thread(self.embeddings.encode, [query])
+        hits = await asyncio.to_thread(
+            self.vectors.search, user_id=user_id, query=query, embedding=vector[0], limit=30
+        )
+        ranked: list[tuple[float, dict[str, Any]]] = []
+        for hit in hits:
+            terms = set(re.findall(r"[\w]{2,}", hit["text"].casefold()))
+            lexical = len(query_terms & terms) / len(query_terms)
+            semantic = 1.0 / (1.0 + max(0.0, float(hit["distance"])))
+            ranked.append((0.65 * semantic + 0.35 * lexical, hit))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        result: list[dict[str, Any]] = []
+        async with self.db.session_scope() as session:
+            repository = DocumentRepository(session)
+            for score, hit in ranked[:limit]:
+                metadata = hit["metadata"]
+                document_id = int(metadata["document_id"])
+                document = await repository.get(user_id, document_id)
+                if document is None:
+                    continue
+                result.append(
+                    {
+                        "document_id": document_id,
+                        "filename": document.filename,
+                        "page": metadata.get("page"),
+                        "heading": metadata.get("heading") or None,
+                        "score": round(score, 3),
+                        "text": hit["text"],
+                    }
+                )
+        return result
+
     async def delete(self, user_id: int, document_id: int) -> None:
         async with self.db.session_scope() as session:
             document = await DocumentRepository(session).get(user_id, document_id)

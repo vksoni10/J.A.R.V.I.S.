@@ -51,6 +51,7 @@ export default function ChatWindow({ messages, streamingText, loading }) {
           messageRole={message.role}
           content={message.content}
           createdAt={message.created_at}
+          citations={message.citations}
         />
       ))}
       {streaming && <MessageBubble messageRole="assistant" content={streamingText} streaming />}

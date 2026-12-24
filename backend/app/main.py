@@ -28,6 +28,7 @@ from app.api import (
     models,
     research,
     system,
+    tasks,
     voice,
 )
 from app.api.ws import ConnectionManager
@@ -43,6 +44,8 @@ from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
 from app.services.document_service import DocumentService
+from app.services.scheduler_service import ReminderScheduler
+from app.services.task_service import TaskService
 from app.tools.filesystem import build_tool_registry
 from app.tools.mcp_bridge import MCPToolBridge
 from app.voice import VoiceService
@@ -178,6 +181,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     tools = build_tool_registry(settings)
     mcp_tools = MCPToolBridge(tools)
+    task_service = TaskService(db)
+    reminder_scheduler = ReminderScheduler(task_service)
     registry = AgentRegistry()
     supervisor = Supervisor(
         backend=model_manager,
@@ -198,11 +203,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await _check_database(db)
         if settings.app_env != "test":  # tests must never depend on a real Ollama
             await _check_llm(model_manager)
+        if settings.app_env != "test":
+            await reminder_scheduler.start()
         async with AsyncExitStack() as stack:
             if settings.enable_agent_checkpoints and settings.app_env != "test":
                 await _open_checkpoints(stack, settings, orchestrator)
             yield
         await llm_client.aclose()
+        reminder_scheduler.stop()
         await db.dispose()
         logger.info("%s backend stopped", settings.app_name)
 
@@ -222,10 +230,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.registry = registry
     app.state.tools = tools
     app.state.mcp_tools = mcp_tools
+    app.state.tasks = task_service
     app.state.orchestrator = orchestrator
     app.state.voice = VoiceService(settings)
     app.state.documents = DocumentService(db, settings)
-    app.state.chat = ChatService(db, model_manager, settings, orchestrator, app.state.documents)
+    app.state.chat = ChatService(
+        db, model_manager, settings, orchestrator, app.state.documents, task_service
+    )
     app.state.connections = ConnectionManager(max_per_user=settings.ws_max_connections_per_user)
     app.state.login_throttle = LoginThrottle(
         max_failures=settings.login_max_failures,
@@ -257,6 +268,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(documents.router)
     app.include_router(memory.router)
     app.include_router(research.router)
+    app.include_router(tasks.router)
     app.include_router(voice.ws_router)
     app.include_router(chat.ws_router)
     return app

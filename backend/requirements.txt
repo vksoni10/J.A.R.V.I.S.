@@ -28,3 +28,5 @@ pytesseract==0.3.13
 ddgs
 mcp
 langchain-mcp-adapters
+apscheduler==3.11.4
+plyer==2.1.0

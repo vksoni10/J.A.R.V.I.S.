@@ -99,6 +99,7 @@ class ChatService:
         settings: Settings,
         orchestrator: Orchestrator | None = None,
         documents: Any | None = None,
+        tasks: Any | None = None,
     ) -> None:
         self.db = db
         self.manager = manager
@@ -106,6 +107,7 @@ class ChatService:
         # Without one, requests are classified by the fast rules alone (no model calls).
         self.orchestrator = orchestrator or Orchestrator()
         self.documents = documents
+        self.tasks = tasks
 
     async def run_turn(
         self,
@@ -191,6 +193,11 @@ class ChatService:
                     logger.exception(
                         "Document retrieval failed; continuing without retrieved context"
                     )
+            task_context = (
+                await self.tasks.today_summary(identity.user_id)
+                if self.tasks is not None and route.intent == "tasks"
+                else ""
+            )
             prompt = self._make_prompt(
                 identity,
                 history,
@@ -198,6 +205,7 @@ class ChatService:
                 citations,
                 saved_memories,
                 conversation.summary,
+                task_context,
             )
             reply, stats, cancelled, error = await self._stream_reply(prompt, send, stop)
 
@@ -299,6 +307,7 @@ class ChatService:
         citations: list[dict[str, Any]] | None = None,
         memories: list[str] | None = None,
         rolling_summary: str = "",
+        task_context: str = "",
     ) -> list[ChatMessage]:
         system_text = build_system_prompt(user_name=identity.username)
         if notice:
@@ -323,6 +332,8 @@ class ChatService:
             )
         if rolling_summary:
             system_text += "\n\nEarlier conversation summary (context only):\n" + rolling_summary
+        if task_context:
+            system_text += "\n\nCurrent task data from the local task database:\n" + task_context
         budget = max(512, self.settings.chat_context_tokens - REPLY_RESERVE_TOKENS)
         return trim_to_budget([ChatMessage("system", system_text), *history], budget)
 

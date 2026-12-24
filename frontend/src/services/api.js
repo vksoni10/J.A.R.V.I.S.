@@ -165,5 +165,9 @@ export function createApi({
     setMemoryEnabled: (enabled) => request(`/api/memory/enabled?enabled=${enabled}`, { method: "PUT" }),
     getMemoryEnabled: () => request("/api/memory/enabled"),
     research: (query) => request("/api/research", { method: "POST", body: { query } }),
+    listTasks: () => request("/api/tasks"),
+    todayTasks: () => request("/api/tasks/today"),
+    createTask: (body) => request("/api/tasks", { method: "POST", body }),
+    updateTask: (taskId, completed) => request(`/api/tasks/${id(taskId)}`, { method: "PATCH", body: { completed } }),
   };
 }

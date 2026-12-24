@@ -14,7 +14,7 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–20 are committed and tagged on `v1`; Step 21 is implemented and awaits its commit. The local API accepts private PDF,
+- Steps 16–21 are committed and tagged on `v1`; Step 22 is implemented and awaits its commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -203,6 +203,15 @@ memory transport; it opens no listening port and starts no external process. The
 account permission, typed arguments and sensitive-action approval before MCP invocation, then writes
 the existing audit log after success. MCP discovery and invocation have a 10-second timeout. This
 keeps current path guards and approvals as the authority while moving calls through MCP.
+
+### Step 22: productivity
+
+Tasks, priorities, due times and one-shot reminder delivery state are stored per user in SQLite.
+An APScheduler interval job scans persisted due reminders on startup and every 15 seconds; failed
+desktop notifications remain pending for retry. Plyer displays notifications locally. The
+authenticated task API and protected Tasks page create tasks, list priority-ordered work, complete
+items and show a daily summary. Chat and voice task-intent turns receive the current summary from
+the task database. The scheduler is disabled in tests; the database remains the source of truth.
 
 ### Step 18: document library
 

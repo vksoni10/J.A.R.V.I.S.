@@ -41,7 +41,7 @@ def table_names(settings: Settings) -> set[str]:
 
 
 def test_head_revision_is_the_latest_migration() -> None:
-    assert head_revision() == "0006"
+    assert head_revision() == "0007"
 
 
 def test_upgrade_creates_every_table(settings: Settings) -> None:

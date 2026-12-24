@@ -23,7 +23,8 @@ async def test_multi_step_requests_go_through_the_planner() -> None:
         "Research LangGraph, summarize its architecture and save the report as a Markdown file",
     )
     assert result.needs_plan and result.intent == "research"
-    assert result.trace[-1] == "plan:not_implemented"
+    assert result.trace[-1] == "plan:unavailable"
+    assert result.execution_plan is None
 
 
 async def test_requests_for_missing_agents_are_answered_by_chat_with_an_honest_notice() -> None:
@@ -57,7 +58,7 @@ async def test_the_result_summary_for_the_browser() -> None:
     event = result.as_event()
     assert event["type"] == "route" and event["intent"] == "research"
     assert event["agent"] == "chat" and event["source"] == "rules"
-    assert set(event) == {"type", "intent", "agent", "confidence", "source", "needs_plan"}
+    assert set(event) == {"type", "intent", "agent", "confidence", "source", "needs_plan", "plan"}
 
 
 def test_thread_ids_are_per_conversation() -> None:

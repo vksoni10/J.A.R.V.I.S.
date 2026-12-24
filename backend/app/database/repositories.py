@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.fts import SearchHit, search_messages
 from app.database.models import (
     MESSAGE_ROLES,
+    ActionApproval,
     AnswerTrace,
     AuditLog,
     AuthSession,
@@ -459,3 +461,56 @@ class TraceRepository:
             select(AnswerTrace).where(AnswerTrace.message_id == message_id)
         )
         return result.scalar_one_or_none()
+
+
+class ApprovalRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(
+        self,
+        user_id: int,
+        tool_name: str,
+        arguments_json: str,
+        action_hash: str,
+        expires_at: datetime,
+    ) -> ActionApproval:
+        approval = ActionApproval(
+            user_id=user_id,
+            tool_name=tool_name,
+            arguments_json=arguments_json,
+            action_hash=action_hash,
+            status="pending",
+            expires_at=expires_at,
+        )
+        self.session.add(approval)
+        await self.session.flush()
+        return approval
+
+    async def get(self, user_id: int, approval_id: int) -> ActionApproval | None:
+        result = await self.session.execute(
+            select(ActionApproval).where(
+                ActionApproval.user_id == user_id, ActionApproval.id == approval_id
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def consume(
+        self, user_id: int, approval_id: int, expected_hash: str, now: datetime
+    ) -> bool:
+        """Atomically spend a matching, approved request once and before its expiry."""
+        result = cast(
+            CursorResult[Any],
+            await self.session.execute(
+                update(ActionApproval)
+                .where(
+                    ActionApproval.id == approval_id,
+                    ActionApproval.user_id == user_id,
+                    ActionApproval.action_hash == expected_hash,
+                    ActionApproval.status == "approved",
+                    ActionApproval.expires_at > now,
+                )
+                .values(status="consumed", resolved_at=now)
+            ),
+        )
+        return result.rowcount == 1

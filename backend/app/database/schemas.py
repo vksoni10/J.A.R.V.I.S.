@@ -145,3 +145,29 @@ class FeedbackRead(ORMModel):
     reason: str | None = None
     comment: str | None = None
     created_at: datetime
+
+
+class ApprovalCreate(BaseModel):
+    tool_name: str = Field(min_length=1, max_length=100)
+    arguments: dict[str, object]
+
+
+class ApprovalDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+class ApprovalRead(ORMModel):
+    id: int
+    tool_name: str
+    arguments_json: str
+    action_hash: str
+    status: str
+    expires_at: datetime
+    created_at: datetime
+    resolved_at: datetime | None = None
+
+
+class ToolExecutionRequest(BaseModel):
+    tool: str = Field(min_length=1, max_length=100)
+    arguments: dict[str, object]
+    approval_id: int | None = Field(default=None, gt=0)

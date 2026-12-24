@@ -198,3 +198,20 @@ class AnswerTrace(Base):
     latency_ms: Mapped[float | None] = mapped_column(default=None)
     first_token_ms: Mapped[float | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ActionApproval(Base):
+    """A user's time-limited decision for one exact tool call."""
+
+    __tablename__ = "action_approvals"
+    __table_args__ = (Index("ix_action_approvals_user_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    tool_name: Mapped[str] = mapped_column(String(100))
+    arguments_json: Mapped[str] = mapped_column(Text)
+    action_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)

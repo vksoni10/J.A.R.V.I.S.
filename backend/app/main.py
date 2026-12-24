@@ -18,7 +18,7 @@ from app.agents.checkpointer import open_checkpointer
 from app.agents.graph import Orchestrator
 from app.agents.state import AgentRegistry
 from app.agents.supervisor import Supervisor
-from app.api import auth, chat, models, system
+from app.api import agents, approvals, auth, chat, models, system
 from app.api.ws import ConnectionManager
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
 from app.database.database import Database
@@ -30,6 +30,7 @@ from app.monitoring.logger import reset_request_id, set_request_id, setup_loggin
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
+from app.tools.filesystem import build_tool_registry
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         llm_client, db, default_model=settings.ollama_model, keep_alive=settings.model_keep_alive
     )
 
+    tools = build_tool_registry(settings)
     registry = AgentRegistry()
     supervisor = Supervisor(
         backend=model_manager,
@@ -162,7 +164,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Asking the model only helps once there is more than one agent to choose between.
         llm_enabled=lambda: settings.router_use_llm and registry.has_alternatives(),
     )
-    orchestrator = Orchestrator(supervisor, registry)
+    orchestrator = Orchestrator(
+        supervisor, registry, planner_backend=model_manager, tool_names=set(tools.names())
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -193,6 +197,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.llm = llm_client
     app.state.models = model_manager
     app.state.registry = registry
+    app.state.tools = tools
     app.state.orchestrator = orchestrator
     app.state.chat = ChatService(db, model_manager, settings, orchestrator)
     app.state.connections = ConnectionManager(max_per_user=settings.ws_max_connections_per_user)
@@ -219,6 +224,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system.router)
     app.include_router(auth.router)
     app.include_router(models.router)
+    app.include_router(approvals.router)
+    app.include_router(agents.router)
     app.include_router(chat.router)
     app.include_router(chat.ws_router)
     return app

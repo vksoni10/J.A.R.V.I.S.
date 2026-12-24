@@ -20,6 +20,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
+from app.agents.planner import PlannerBackend, make_plan
 from app.agents.state import AgentRegistry, AgentState, initial_state
 from app.agents.supervisor import Supervisor
 from app.llm.types import ChatMessage
@@ -36,6 +37,7 @@ class RouteResult:
     needs_plan: bool
     capability_notice: str | None
     trace: tuple[str, ...]
+    execution_plan: tuple[dict[str, Any], ...] | None = None
 
     def as_event(self) -> dict[str, Any]:
         """The summary sent to the browser."""
@@ -46,13 +48,20 @@ class RouteResult:
             "confidence": round(self.confidence, 2),
             "source": self.source,
             "needs_plan": self.needs_plan,
+            "plan": list(self.execution_plan) if self.execution_plan is not None else None,
         }
 
 
 FALLBACK_ROUTE = RouteResult("chat", 0.0, "fallback", "chat", False, None, ("route:failed",))
 
 
-def build_graph(supervisor: Supervisor, registry: AgentRegistry, checkpointer: Any = None) -> Any:
+def build_graph(
+    supervisor: Supervisor,
+    registry: AgentRegistry,
+    checkpointer: Any = None,
+    planner_backend: PlannerBackend | None = None,
+    tool_names: set[str] | None = None,
+) -> Any:
     async def classify(state: AgentState) -> dict[str, Any]:
         history = [ChatMessage(m["role"], m["content"]) for m in state["conversation_history"]]
         decision = await supervisor.decide(state["user_message"], history)
@@ -70,8 +79,20 @@ def build_graph(supervisor: Supervisor, registry: AgentRegistry, checkpointer: A
         }
 
     async def plan(state: AgentState) -> dict[str, Any]:
-        # The planner arrives in Step 11. Until then this only records that one was wanted.
-        return {"execution_plan": None, "trace": [*state["trace"], "plan:not_implemented"]}
+        if planner_backend is None or not tool_names:
+            return {
+                "execution_plan": None,
+                "trace": [*state["trace"], "plan:unavailable"],
+            }
+        try:
+            proposed = await make_plan(planner_backend, state["user_message"], tool_names)
+        except Exception:
+            logger.exception("Plan generation failed")
+            return {"execution_plan": None, "trace": [*state["trace"], "plan:rejected"]}
+        return {
+            "execution_plan": [step.model_dump(mode="json") for step in proposed.steps],
+            "trace": [*state["trace"], f"plan:validated:{len(proposed.steps)}"],
+        }
 
     def after_classify(state: AgentState) -> str:
         return "plan" if state["needs_plan"] else "done"
@@ -91,14 +112,22 @@ class Orchestrator:
         supervisor: Supervisor | None = None,
         registry: AgentRegistry | None = None,
         checkpointer: Any = None,
+        planner_backend: PlannerBackend | None = None,
+        tool_names: set[str] | None = None,
     ) -> None:
         self.supervisor = supervisor or Supervisor()
         self.registry = registry or AgentRegistry()
-        self.graph = build_graph(self.supervisor, self.registry, checkpointer)
+        self.planner_backend = planner_backend
+        self.tool_names = tool_names or set()
+        self.graph = build_graph(
+            self.supervisor, self.registry, checkpointer, self.planner_backend, self.tool_names
+        )
 
     def attach_checkpointer(self, checkpointer: Any) -> None:
         """Start saving progress. The graph is rebuilt, since it is compiled around the saver."""
-        self.graph = build_graph(self.supervisor, self.registry, checkpointer)
+        self.graph = build_graph(
+            self.supervisor, self.registry, checkpointer, self.planner_backend, self.tool_names
+        )
 
     @staticmethod
     def thread_id(user_id: int, conversation_id: int | None) -> str:
@@ -134,4 +163,7 @@ class Orchestrator:
             needs_plan=final["needs_plan"],
             capability_notice=final["capability_notice"],
             trace=tuple(final["trace"]),
+            execution_plan=(
+                tuple(final["execution_plan"]) if final.get("execution_plan") is not None else None
+            ),
         )

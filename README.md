@@ -7,7 +7,8 @@ Status: under construction. See docs/ for the plan.
 
 - [x] Step 1: machine and models ready
 - [x] Step 2: project skeleton and tooling
-- [ ] Step 3: backend foundation
+- [x] Steps 3–10: backend foundation through LangGraph routing
+- [ ] Step 11: planner, tools and approvals (in progress)
 
 ## Setup (Windows PowerShell)
 

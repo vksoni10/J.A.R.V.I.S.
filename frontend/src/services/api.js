@@ -62,6 +62,35 @@ export function createApi({
     throw error;
   }
 
+  async function voiceRequest(path, { body, audioFile, responseAudio = false } = {}) {
+    const headers = { Accept: responseAudio ? "audio/wav" : "application/json" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let payload = body;
+    if (audioFile) {
+      payload = new FormData();
+      payload.append("audio", audioFile, "recording.webm");
+    } else if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetchImpl(path, { method: "POST", headers, body: payload });
+    } catch {
+      throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?");
+    }
+    if (!response.ok) {
+      let data = null;
+      try { data = await response.json(); } catch { data = null; }
+      const problem = data?.error;
+      const error = new ApiError(response.status, problem?.code ?? `http_${response.status}`, problem?.message ?? `The request failed (${response.status}).`, problem?.details ?? null);
+      if (response.status === 401 && token) onUnauthorized(error);
+      throw error;
+    }
+    return responseAudio ? response.blob() : response.json();
+  }
+
   const id = encodeURIComponent;
   return {
     request,
@@ -91,6 +120,11 @@ export function createApi({
     // models
     listModels: () => request("/api/models"),
     resourceStatus: () => request("/api/system/resources"),
+    voiceStatus: () => request("/api/voice/status"),
+    transcribeAudio: (audio) => voiceRequest("/api/voice/transcribe", { audioFile: audio }),
+    synthesizeSpeech: (text, { voiceId = null, speed = 1 } = {}) => voiceRequest("/api/voice/synthesize", {
+      body: { text, voice_id: voiceId, speed }, responseAudio: true,
+    }),
     executeTool: (tool, arguments_, approvalId = null) =>
       request("/api/agents/tools/execute", {
         method: "POST",

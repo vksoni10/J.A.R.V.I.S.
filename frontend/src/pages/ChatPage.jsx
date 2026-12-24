@@ -10,6 +10,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js";
 import { useChat } from "../hooks/useChat.js";
 import ResourceWarning from "../components/common/ResourceWarning.jsx";
 import { formatStats } from "../utils/format.js";
+import VoiceControls from "../components/Chat/VoiceControls.jsx";
 
 const CONNECTION_HINTS = {
   connecting: "Connecting to JARVIS…",
@@ -26,6 +27,7 @@ export default function ChatPage() {
 
   const active = chat.conversations.find((conversation) => conversation.id === chat.activeId);
   const title = active?.title ?? "New conversation";
+  const lastReply = [...chat.messages].reverse().find((message) => message.role === "assistant")?.content ?? "";
   const disabledReason = chat.connection === "open" ? "" : (CONNECTION_HINTS[chat.connection] ?? "");
 
   // Tell screen reader users when a reply starts and finishes (not every streamed word).
@@ -79,6 +81,14 @@ export default function ChatPage() {
             onStop={chat.stop}
             generating={chat.generating}
             disabledReason={disabledReason}
+          />
+          <VoiceControls
+            api={chat.api}
+            onTranscript={chat.send}
+            onInterrupt={chat.stop}
+            lastReply={lastReply}
+            streamingText={chat.streamingText}
+            generating={chat.generating}
           />
           {chat.lastStats && (
             <p className="px-4 pb-2 text-xs text-hud-muted">

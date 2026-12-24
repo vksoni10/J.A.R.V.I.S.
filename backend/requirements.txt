@@ -12,3 +12,8 @@ argon2-cffi
 langgraph
 langgraph-checkpoint-sqlite
 psutil
+faster-whisper
+piper-tts
+python-multipart
+openwakeword
+av<19

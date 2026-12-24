@@ -13,6 +13,25 @@ function setup({ token = "jv_token", response = reply(200, { ok: true }), onUnau
 }
 
 describe("requests", () => {
+  it("keeps voice endpoints local and sends speech text with the session token", async () => {
+    const { api, fetchImpl } = setup({ response: reply(200, { enabled: true }) });
+    await api.voiceStatus();
+    const [, options] = fetchImpl.mock.calls[0];
+    expect(fetchImpl.mock.calls[0][0]).toBe("/api/voice/status");
+    expect(options.headers.Authorization).toBe("Bearer jv_token");
+    expect(options.headers.Accept).toBe("application/json");
+  });
+
+  it("sends installed voice and playback speed to local synthesis", async () => {
+    const wav = new Response(new Blob(["wav"]), { status: 200 });
+    const { api, fetchImpl } = setup({ response: wav });
+    await api.synthesizeSpeech("Hello there.", { voiceId: "en_US-ljspeech-medium", speed: 1.2 });
+    const [url, options] = fetchImpl.mock.calls[0];
+    expect(url).toBe("/api/voice/synthesize");
+    expect(JSON.parse(options.body)).toEqual({ text: "Hello there.", voice_id: "en_US-ljspeech-medium", speed: 1.2 });
+    expect(options.headers.Accept).toBe("audio/wav");
+  });
+
   it("sends the login token as a Bearer header", async () => {
     const { api, fetchImpl } = setup();
     await api.me();

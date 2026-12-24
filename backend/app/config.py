@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     whisper_model: str = "base"
     tts_engine: str = "piper"
     wake_word: str = "hey_jarvis"
+    voice_model_path: str = ""
+    voice_max_audio_mb: int = Field(default=20, ge=1, le=100)
 
     # Storage
     database_url: str = "sqlite:///./data/sqlite/jarvis.db"

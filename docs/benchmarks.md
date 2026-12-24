@@ -2,7 +2,7 @@
 
 Record every measurement here. Quote only measured numbers in the README.
 
-Hardware: 16 GB RAM, NVIDIA RTX 3050 Ti; CPU, OS, and GPU VRAM not recorded yet.
+Hardware: 16 GB RAM, NVIDIA RTX 3050 Ti with 4 GB VRAM; CPU and OS not recorded yet.
 Date: [fill in when measurements are run].
 
 ## Model speed (from check_prereqs.py --smoke)
@@ -23,6 +23,10 @@ Date: [fill in when measurements are run].
 | ------- | ------ | ------ |
 | First token | | under 2 s |
 | First audio | | under 3 s |
+
+Step 14 uses local CPU int8 faster-whisper, openWakeWord, and Piper on CPU. First-use model load,
+wake detection, and first-audio latency have not been measured yet; do not treat the target as a
+result.
 
 
 |   Model    | Load (s) | First token (ms, median) | Tokens/s (median) | Valid JSON | Intent correct |

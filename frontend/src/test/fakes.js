@@ -33,6 +33,14 @@ export function createFakeApi(overrides = {}) {
       warning: false,
       warning_threshold_percent: 80,
     })),
+    voiceStatus: vi.fn(async () => ({
+      enabled: true,
+      speech_to_text: true,
+      text_to_speech: false,
+      local_only: true,
+    })),
+    transcribeAudio: vi.fn(async () => ({ text: "" })),
+    synthesizeSpeech: vi.fn(async () => new Blob()),
     deleteConversation: vi.fn(async () => null),
     ...overrides,
   };

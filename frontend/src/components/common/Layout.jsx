@@ -16,6 +16,7 @@ export default function Layout({ children }) {
           {user && <Link to="/" className={btnSecondary}>Chat</Link>}
           {user && <Link to="/documents" className={btnSecondary}>Documents</Link>}
           {user && <Link to="/memory" className={btnSecondary}>Memory</Link>}
+          {user && <Link to="/research" className={btnSecondary}>Research</Link>}
           <DisplaySettings />
           {user && (
             <>

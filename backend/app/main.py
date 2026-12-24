@@ -18,7 +18,18 @@ from app.agents.checkpointer import open_checkpointer
 from app.agents.graph import Orchestrator
 from app.agents.state import AgentRegistry
 from app.agents.supervisor import Supervisor
-from app.api import agents, approvals, auth, chat, documents, memory, models, system, voice
+from app.api import (
+    agents,
+    approvals,
+    auth,
+    chat,
+    documents,
+    memory,
+    models,
+    research,
+    system,
+    voice,
+)
 from app.api.ws import ConnectionManager
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
 from app.database.database import Database
@@ -242,6 +253,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(voice.router)
     app.include_router(documents.router)
     app.include_router(memory.router)
+    app.include_router(research.router)
     app.include_router(voice.ws_router)
     app.include_router(chat.ws_router)
     return app

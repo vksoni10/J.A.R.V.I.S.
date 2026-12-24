@@ -164,5 +164,6 @@ export function createApi({
     clearMemories: () => request("/api/memory", { method: "DELETE" }),
     setMemoryEnabled: (enabled) => request(`/api/memory/enabled?enabled=${enabled}`, { method: "PUT" }),
     getMemoryEnabled: () => request("/api/memory/enabled"),
+    research: (query) => request("/api/research", { method: "POST", body: { query } }),
   };
 }

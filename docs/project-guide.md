@@ -14,7 +14,7 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–19 are implemented on branch `v1` and await commits. The local API accepts private PDF,
+- Steps 16–19 are committed and tagged on `v1`; Step 20 is implemented and awaits its commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -185,6 +185,15 @@ excerpts never create memories. The authenticated memory API and protected scree
 edit, delete, clear-all and enable controls; deletions remove corresponding vectors. Older chat turns
 are retained as a bounded extractive rolling summary without an extra model call. Memory context is
 marked as user-approved context, and document excerpts are explicitly treated as untrusted data.
+
+### Step 20: internet research
+
+The protected research endpoint uses free `ddgs` search, validates result URLs and redirects against
+DNS-resolved public IPs, checks robots.txt, and fetches at most 1 MB of HTML or plain text per page.
+It extracts bounded text, caches fetched pages for five minutes, and asks the local Ollama model to
+synthesize a cited report. Reports are saved under the configured local export directory, partitioned
+by user. Search/fetch failures return a clear service error when offline; `ENABLE_INTERNET=false`
+disables the endpoint. Web content is treated as untrusted data in the synthesis prompt.
 
 ### Step 18: document library
 

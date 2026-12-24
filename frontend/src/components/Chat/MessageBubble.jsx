@@ -1,7 +1,6 @@
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { formatRelativeTime } from "../../utils/format.js";
-
-/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard focus is required for horizontally scrollable code. */
 
 // Replies are Markdown. react-markdown never renders raw HTML, so a model (or a web page it
 // read) cannot inject scripts or images through a reply.
@@ -28,8 +27,10 @@ const markdownComponents = {
   ),
 };
 
-export default function MessageBubble({ messageRole, content, createdAt, citations = [], streaming = false }) {
+export default function MessageBubble({ messageId, messageRole, content, createdAt, citations = [], streaming = false, onExplain, onRate }) {
   const isUser = messageRole === "user";
+  const [rating, setRating] = useState(null);
+  const [feedbackError, setFeedbackError] = useState("");
   const label = isUser ? "You" : "JARVIS";
   const time = createdAt ? formatRelativeTime(createdAt) : "";
 
@@ -72,6 +73,13 @@ export default function MessageBubble({ messageRole, content, createdAt, citatio
             </p>
           )
         )}
+        {!isUser && messageId && !streaming && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hud-secondary pt-2">
+          <button type="button" className="rounded border border-hud-border px-2 py-1 text-xs" aria-pressed={rating === "up"} onClick={async () => { try { await onRate?.(messageId, "up"); setRating("up"); setFeedbackError(""); } catch (error) { setFeedbackError(error.message); } }}>Helpful</button>
+          <button type="button" className="rounded border border-hud-border px-2 py-1 text-xs" aria-pressed={rating === "down"} onClick={async () => { try { await onRate?.(messageId, "down"); setRating("down"); setFeedbackError(""); } catch (error) { setFeedbackError(error.message); } }}>Not helpful</button>
+          <button type="button" className="rounded border border-hud-border px-2 py-1 text-xs" onClick={() => onExplain?.(messageId)}>Explain</button>
+          {rating && <span className="text-xs text-hud-muted" role="status">Feedback saved</span>}
+          {feedbackError && <span className="text-xs text-hud-danger" role="alert">{feedbackError}</span>}
+        </div>}
       </div>
     </article>
   );

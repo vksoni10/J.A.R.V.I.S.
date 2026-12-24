@@ -14,7 +14,12 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–23 are committed and tagged on `v1`; Step 24 is implemented and awaits its commit. The local API accepts private PDF,
+- Steps 16–24 are committed and tagged on `v1`. Step 25 adds per-user personas that select a
+  style prompt, installed Ollama model, and optional installed Piper voice and speed. Chat answers
+  retain persona and execution trace metadata; users can inspect route, agents, tools, timings,
+  document chunk references, and memory count. Users can rate answers, view private feedback
+  analytics, and download up to 5,000 rated prompt/answer pairs as JSON. Step 25 is implemented and
+  awaits the user's commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -26,6 +31,20 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
   the data stores.
 
 ## Knowledge stack
+
+### Step 25: personas, feedback and explainability
+
+Per-user persona profiles select a style prompt, installed Ollama model, and optional installed
+Piper voice and speed. The selected profile applies to the next chat turn and is stored with its
+answer trace. The chat screen can switch personas and open a trace showing model, persona, route,
+agents, tools, timing, document chunk references, and memory count. Feedback has per-answer rating
+controls, account-scoped analytics, and an explicit JSON dataset download capped at 5,000 rated
+examples. The trace avoids copying private document or memory contents.
+
+Knowledge needed for this step: SQLAlchemy/Alembic schema changes and account-scoped queries,
+FastAPI request validation, local Ollama and Piper service integration, trace metadata design,
+React state and API wiring, accessible feedback controls, and browser JSON downloads. Persona
+instructions are response-style preferences; they do not change tool permissions or system rules.
 
 ### Python backend
 

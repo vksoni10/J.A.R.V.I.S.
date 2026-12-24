@@ -13,7 +13,16 @@ from __future__ import annotations
 import threading
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.database.types import UTCDateTime
@@ -64,6 +73,26 @@ class User(Base):
     memory_enabled: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+
+
+class Persona(Base):
+    """A user's local prompt, model and speech profile."""
+
+    __tablename__ = "personas"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_personas_user_id_name"),
+        CheckConstraint("voice_speed >= 0.5 AND voice_speed <= 2.0", name="voice_speed_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    model_name: Mapped[str] = mapped_column(String(100))
+    voice_id: Mapped[str | None] = mapped_column(String(128), default=None)
+    voice_speed: Mapped[float] = mapped_column(Float, default=1.0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class AuthSession(Base):

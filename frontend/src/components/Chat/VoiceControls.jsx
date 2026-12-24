@@ -24,7 +24,7 @@ function recorderFor(stream) {
 }
 
 /** Push to talk starts a local wake-word session; every session has an explicit stop. */
-export default function VoiceControls({ api, onTranscript, onInterrupt = () => {}, lastReply, streamingText, generating = false }) {
+export default function VoiceControls({ api, onTranscript, onInterrupt = () => {}, lastReply, streamingText, generating = false, persona = null }) {
   const microphone = useMicrophone();
   const playback = useAudioPlayback();
   const { play: playAudio, stop: stopAudio } = playback;
@@ -72,6 +72,12 @@ export default function VoiceControls({ api, onTranscript, onInterrupt = () => {
       stopAudio();
     };
   }, [api, stopAudio]);
+
+  useEffect(() => {
+    if (!persona) return;
+    setVoiceId(persona.voice_id || features.voices?.[0]?.id || "");
+    setSpeed(persona.voice_speed ?? 1);
+  }, [features.voices, persona, persona?.id, persona?.voice_id, persona?.voice_speed]);
 
   const stopSpeech = useCallback(() => {
     speechGeneration.current += 1;

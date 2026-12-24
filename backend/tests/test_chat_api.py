@@ -31,6 +31,7 @@ def test_every_chat_route_needs_a_login(chat_env: ChatEnv) -> None:
         ("get", "/api/search/messages?q=x"),
         ("put", "/api/messages/1/feedback"),
         ("delete", "/api/messages/1/feedback"),
+        ("get", "/api/messages/1/trace"),
     ]
     for method, url in routes:
         assert getattr(client, method)(url).status_code == 401, (method, url)

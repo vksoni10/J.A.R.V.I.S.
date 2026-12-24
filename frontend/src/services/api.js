@@ -139,6 +139,13 @@ export function createApi({
     // models
     listModels: () => request("/api/models"),
     setCurrentModel: (model) => request("/api/models/current", { method: "PUT", body: { model } }),
+    listPersonas: () => request("/api/personas"),
+    createPersona: (body) => request("/api/personas", { method: "POST", body }),
+    setActivePersona: (personaId) => request("/api/personas/active", { method: "PUT", body: { persona_id: personaId } }),
+    rateMessage: (messageId, body) => request(`/api/messages/${id(messageId)}/feedback`, { method: "PUT", body }),
+    feedbackAnalytics: () => request("/api/feedback/analytics"),
+    exportFeedback: () => request("/api/feedback/export"),
+    messageTrace: (messageId) => request(`/api/messages/${id(messageId)}/trace`),
     systemOverview: () => request("/api/system/overview"),
     systemLogs: ({ limit = 100, level = "ALL" } = {}) =>
       request("/api/system/logs", { query: { limit, level } }),

@@ -1,14 +1,12 @@
 import { useEffect, useRef } from "react";
 import MessageBubble from "./MessageBubble.jsx";
 
-/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard focus is required for conversation scrolling. */
-
 /**
  * The conversation. It is a scrollable region you can reach with the keyboard. It is *not* a
  * live region: announcing every streamed word would be unbearable, so the page announces
  * "JARVIS is replying" and "Reply complete" instead.
  */
-export default function ChatWindow({ messages, streamingText, loading }) {
+export default function ChatWindow({ messages, streamingText, loading, onExplain, onRate }) {
   const bottomRef = useRef(null);
   const stuckToBottom = useRef(true);
   const streaming = streamingText !== null;
@@ -48,10 +46,13 @@ export default function ChatWindow({ messages, streamingText, loading }) {
       {messages.map((message) => (
         <MessageBubble
           key={message.id}
+          messageId={message.id}
           messageRole={message.role}
           content={message.content}
           createdAt={message.created_at}
           citations={message.citations}
+          onExplain={onExplain}
+          onRate={onRate}
         />
       ))}
       {streaming && <MessageBubble messageRole="assistant" content={streamingText} streaming />}

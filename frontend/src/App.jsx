@@ -13,6 +13,7 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import SystemMonitorPage from "./pages/SystemMonitorPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import LogsPage from "./pages/LogsPage.jsx";
+import FeedbackPage from "./pages/FeedbackPage.jsx";
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/system" element={<ProtectedRoute><SystemMonitorPage /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
         <Route path="/logs" element={<ProtectedRoute><LogsPage /></ProtectedRoute>} />
+        <Route path="/feedback" element={<ProtectedRoute><FeedbackPage /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
         <Route path="/memory" element={<ProtectedRoute><MemoryPage /></ProtectedRoute>} />
         <Route path="/research" element={<ProtectedRoute><ResearchPage /></ProtectedRoute>} />

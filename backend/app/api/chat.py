@@ -7,12 +7,16 @@ import contextlib
 import json
 import logging
 import uuid
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, WebSocket
+from pydantic import BaseModel
+from sqlalchemy import select
 
 from app.api.ws import TRY_AGAIN_LATER, ConnectionManager, authenticate_websocket
-from app.database.repositories import ChatRepository, FeedbackRepository
+from app.database.models import Persona
+from app.database.repositories import ChatRepository, FeedbackRepository, TraceRepository
 from app.database.schemas import (
     ConversationCreate,
     ConversationRead,
@@ -209,6 +213,70 @@ async def remove_feedback(message_id: int, context: CurrentAuth, session: Sessio
         raise NotFoundError("There is no feedback on this message.")
     await session.commit()
     return Response(status_code=204)
+
+
+class AnswerTraceRead(BaseModel):
+    message_id: int
+    created_at: datetime
+    model: str | None
+    persona_id: int | None
+    persona_name: str | None
+    latency_ms: float | None
+    first_token_ms: float | None
+    route: dict[str, Any]
+    agents: list[Any]
+    tools: list[Any]
+    chunks: list[Any]
+    memory_count: int
+
+
+@router.get("/messages/{message_id}/trace", response_model=AnswerTraceRead)
+async def explain_message(
+    message_id: int, context: CurrentAuth, session: SessionDep
+) -> AnswerTraceRead:
+    """Read the exact stored route and execution metadata for this user's answer."""
+    message = await ChatRepository(session).get_message(context.user.id, message_id)
+    if message is None or message.role != "assistant":
+        raise NotFoundError("Answer trace not found.")
+    trace = await TraceRepository(session).get_for_message(message_id)
+    if trace is None:
+        raise NotFoundError("Answer trace not found.")
+    try:
+        metadata = json.loads(message.metadata_json or "{}")
+        agents = json.loads(trace.agents_json)
+        tools = json.loads(trace.tools_json)
+        chunks = json.loads(trace.chunks_json)
+        memories = json.loads(trace.memories_json)
+    except (TypeError, ValueError):
+        metadata, agents, tools, chunks, memories = {}, [], [], [], []
+    if not isinstance(metadata, dict):
+        metadata = {}
+    persona_name = None
+    if trace.persona_id is not None:
+        persona_name = await session.scalar(
+            select(Persona.name).where(
+                Persona.id == trace.persona_id, Persona.user_id == context.user.id
+            )
+        )
+    memory_count = sum(
+        int(item.get("retrieved_count", 0))
+        for item in memories
+        if isinstance(item, dict) and isinstance(item.get("retrieved_count", 0), int)
+    )
+    return AnswerTraceRead(
+        message_id=message_id,
+        created_at=trace.created_at,
+        model=trace.model,
+        persona_id=trace.persona_id,
+        persona_name=persona_name,
+        latency_ms=trace.latency_ms,
+        first_token_ms=trace.first_token_ms,
+        route=metadata.get("route", {}),
+        agents=agents if isinstance(agents, list) else [],
+        tools=tools if isinstance(tools, list) else [],
+        chunks=chunks if isinstance(chunks, list) else [],
+        memory_count=memory_count,
+    )
 
 
 # --- live chat over WebSocket -------------------------------------------------------------

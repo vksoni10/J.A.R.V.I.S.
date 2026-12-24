@@ -25,8 +25,10 @@ from app.api import (
     automation,
     chat,
     documents,
+    feedback,
     memory,
     models,
+    personas,
     research,
     system,
     tasks,
@@ -266,6 +268,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(agents.router)
     app.include_router(automation.router)
     app.include_router(chat.router)
+    app.include_router(feedback.router)
+    app.include_router(personas.router)
     app.include_router(voice.router)
     app.include_router(documents.router)
     app.include_router(memory.router)

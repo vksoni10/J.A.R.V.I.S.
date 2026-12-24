@@ -22,6 +22,7 @@ EXPECTED_TABLES = {
     "auth_sessions",
     "feedback",
     "answer_traces",
+    "personas",
     "action_approvals",
     "documents",
     "messages_fts",
@@ -41,7 +42,7 @@ def table_names(settings: Settings) -> set[str]:
 
 
 def test_head_revision_is_the_latest_migration() -> None:
-    assert head_revision() == "0007"
+    assert head_revision() == "0008"
 
 
 def test_upgrade_creates_every_table(settings: Settings) -> None:

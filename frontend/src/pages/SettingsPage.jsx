@@ -10,14 +10,28 @@ export default function SettingsPage() {
   const { api } = useServices();
   const { user } = useAuth();
   const [models, setModels] = useState(null);
+  const [personas, setPersonas] = useState([]);
+  const [activePersonaId, setActivePersonaId] = useState(null);
+  const [voiceOptions, setVoiceOptions] = useState([]);
+  const [personaName, setPersonaName] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [personaModel, setPersonaModel] = useState("");
+  const [personaVoice, setPersonaVoice] = useState("");
+  const [personaSpeed, setPersonaSpeed] = useState(1);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const refresh = useCallback(async () => {
     try {
-      const [modelData, memory] = await Promise.all([api.listModels(), api.getMemoryEnabled()]);
+      const [modelData, memory, personaData, voiceData] = await Promise.all([
+        api.listModels(), api.getMemoryEnabled(), api.listPersonas(), api.voiceStatus(),
+      ]);
       setModels(modelData);
       setMemoryEnabled(memory.enabled);
+      setPersonas(personaData.personas);
+      setActivePersonaId(personaData.active_id);
+      setVoiceOptions(voiceData.voices ?? []);
+      setPersonaModel((current) => current || modelData.current);
       setError("");
     } catch (cause) { setError(cause.message); }
   }, [api]);
@@ -31,6 +45,25 @@ export default function SettingsPage() {
   async function toggleMemory(event) {
     const enabled = event.target.checked;
     try { await api.setMemoryEnabled(enabled); setMemoryEnabled(enabled); setSaved(true); setError(""); }
+    catch (cause) { setError(cause.message); }
+  }
+  async function addPersona(event) {
+    event.preventDefault();
+    try {
+      const created = await api.createPersona({
+        name: personaName,
+        instructions,
+        model_name: personaModel || models.current,
+        voice_id: personaVoice || null,
+        voice_speed: Number(personaSpeed),
+      });
+      await api.setActivePersona(created.id);
+      setPersonaName(""); setInstructions(""); setPersonas((current) => [...current, created]);
+      setActivePersonaId(created.id); setSaved(true); setError("");
+    } catch (cause) { setError(cause.message); }
+  }
+  async function activatePersona(personaId) {
+    try { await api.setActivePersona(Number(personaId)); setActivePersonaId(Number(personaId)); setSaved(true); setError(""); }
     catch (cause) { setError(cause.message); }
   }
 
@@ -48,6 +81,22 @@ export default function SettingsPage() {
         {user?.role !== "admin" && <p className="text-xs text-hud-muted">Only the local administrator can change the model.</p>}
         {!models.available && <p className="text-xs text-hud-danger">Ollama is offline. Start the local service to manage models.</p>}
       </>}
+    </section>
+    <section className="space-y-4 rounded-xl border border-hud-secondary bg-hud-panel p-4" aria-labelledby="personas-title">
+      <div><h2 id="personas-title" className="font-semibold">Personas</h2><p className="mt-1 text-sm text-hud-muted">Each profile stores a style prompt and its own installed local model and Piper voice.</p></div>
+      <label htmlFor="active-persona" className="block text-sm">Active persona</label>
+      <select id="active-persona" className="w-full rounded border border-hud-border bg-hud-bg px-3 py-2" value={activePersonaId ?? ""} onChange={(event) => activatePersona(event.target.value)}>{personas.map((persona) => <option key={persona.id} value={persona.id}>{persona.name} · {persona.model_name}</option>)}</select>
+      <form onSubmit={addPersona} className="space-y-3 border-t border-hud-secondary pt-4">
+        <h3 className="font-medium">Create a persona</h3>
+        <label className="block text-sm">Name<input required maxLength={64} value={personaName} onChange={(event) => setPersonaName(event.target.value)} className="mt-1 block w-full rounded border border-hud-border bg-hud-bg px-3 py-2" /></label>
+        <label className="block text-sm">Style instructions<textarea maxLength={2000} value={instructions} onChange={(event) => setInstructions(event.target.value)} className="mt-1 block min-h-20 w-full rounded border border-hud-border bg-hud-bg px-3 py-2" placeholder="For example: explain technical ideas step by step." /></label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-sm">Local model<select required className="mt-1 block w-full rounded border border-hud-border bg-hud-bg px-2 py-2" value={personaModel} onChange={(event) => setPersonaModel(event.target.value)}>{models?.models.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+          <label className="text-sm">Piper voice<select className="mt-1 block w-full rounded border border-hud-border bg-hud-bg px-2 py-2" value={personaVoice} onChange={(event) => setPersonaVoice(event.target.value)}><option value="">Default installed voice</option>{voiceOptions.map((item) => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}</select></label>
+          <label className="text-sm">Speech speed<input type="number" min="0.5" max="2" step="0.05" value={personaSpeed} onChange={(event) => setPersonaSpeed(event.target.value)} className="mt-1 block w-full rounded border border-hud-border bg-hud-bg px-2 py-2" /></label>
+        </div>
+        <button type="submit" className={btnPrimary} disabled={!models?.available || !models.models.length}>Create and activate</button>
+      </form>
     </section>
     <section className="space-y-3 rounded-xl border border-hud-secondary bg-hud-panel p-4" aria-labelledby="memory-settings-title">
       <div><h2 id="memory-settings-title" className="font-semibold">Long-term memory</h2><p className="mt-1 text-sm text-hud-muted">Controls whether your approved memories are included in chat context.</p></div>

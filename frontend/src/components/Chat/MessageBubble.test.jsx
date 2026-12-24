@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import MessageBubble from "./MessageBubble.jsx";
 
 describe("MessageBubble", () => {
@@ -51,5 +52,17 @@ describe("MessageBubble", () => {
   it("shows nothing extra for an empty finished message", () => {
     const { container } = render(<MessageBubble messageRole="assistant" content="" />);
     expect(container.querySelector(".typing")).toBeNull();
+  });
+
+  it("saves feedback and opens the matching answer trace", async () => {
+    const user = userEvent.setup();
+    const onExplain = vi.fn();
+    const onRate = vi.fn(async () => {});
+    render(<MessageBubble messageId={17} messageRole="assistant" content="hello" onExplain={onExplain} onRate={onRate} />);
+    await user.click(screen.getByRole("button", { name: "Helpful" }));
+    expect(onRate).toHaveBeenCalledWith(17, "up");
+    expect(await screen.findByText("Feedback saved")).toHaveAttribute("role", "status");
+    await user.click(screen.getByRole("button", { name: "Explain" }));
+    expect(onExplain).toHaveBeenCalledWith(17);
   });
 });

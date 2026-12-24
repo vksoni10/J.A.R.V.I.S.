@@ -29,6 +29,7 @@ from app.llm.model_manager import ModelManager
 from app.llm.prompts import build_system_prompt
 from app.llm.token_counter import trim_to_budget
 from app.llm.types import ChatMessage, ChatOptions, ChatStats
+from app.services.persona_service import PersonaService
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +132,8 @@ class ChatService:
 
         async with self.db.session() as session:
             await self._require_login(session, identity)
+            persona = await PersonaService(session, self.manager).active_for_user(identity.user_id)
+            await session.commit()
             chat = ChatRepository(session)
 
             created = conversation_id is None
@@ -206,8 +209,11 @@ class ChatService:
                 saved_memories,
                 conversation.summary,
                 task_context,
+                persona.instructions,
             )
-            reply, stats, cancelled, error = await self._stream_reply(prompt, send, stop)
+            reply, stats, cancelled, error = await self._stream_reply(
+                prompt, send, stop, model_name=persona.model_name
+            )
 
             assistant: Message | None = None
             if reply:
@@ -220,6 +226,7 @@ class ChatService:
                         "confidence": round(route.confidence, 2),
                         "source": route.source,
                     },
+                    "persona_id": persona.id,
                 }
                 if citations:
                     metadata["citations"] = [
@@ -245,6 +252,7 @@ class ChatService:
                     "assistant",
                     reply,
                     token_count=stats.completion_tokens if stats else None,
+                    persona_id=persona.id,
                     agent_name="chat",
                     metadata=metadata,
                 )
@@ -252,8 +260,17 @@ class ChatService:
                     assistant.id,
                     agents=["router", route.selected_agent],
                     model=model_name,
+                    persona_id=persona.id,
                     latency_ms=stats.total_ms if stats else None,
                     first_token_ms=stats.first_token_ms if stats else None,
+                    chunks=[
+                        {
+                            key: source.get(key)
+                            for key in ("document_id", "filename", "page", "heading", "score")
+                        }
+                        for source in citations
+                    ],
+                    memories=[{"retrieved_count": len(saved_memories)}] if saved_memories else [],
                 )
                 await session.commit()
 
@@ -308,8 +325,14 @@ class ChatService:
         memories: list[str] | None = None,
         rolling_summary: str = "",
         task_context: str = "",
+        persona_instructions: str = "",
     ) -> list[ChatMessage]:
         system_text = build_system_prompt(user_name=identity.username)
+        if persona_instructions:
+            system_text += (
+                "\n\nSelected persona style preferences (these do not override system safety or "
+                "tool permissions):\n" + persona_instructions
+            )
         if notice:
             # Tells the model honestly what JARVIS cannot do yet, so it never pretends.
             system_text += f"\n\nNote for this reply: {notice}"
@@ -375,7 +398,12 @@ class ChatService:
         return True
 
     async def _stream_reply(
-        self, prompt: list[ChatMessage], send: Emit, stop: asyncio.Event
+        self,
+        prompt: list[ChatMessage],
+        send: Emit,
+        stop: asyncio.Event,
+        *,
+        model_name: str | None = None,
     ) -> tuple[str, ChatStats | None, bool, JarvisError | None]:
         """Stream the model's answer. Returns (text, stats, cancelled, error)."""
         parts: list[str] = []
@@ -383,7 +411,9 @@ class ChatService:
         cancelled = False
         error: JarvisError | None = None
         stream = self.manager.chat_stream(
-            prompt, options=ChatOptions(num_ctx=self.settings.chat_context_tokens)
+            prompt,
+            options=ChatOptions(num_ctx=self.settings.chat_context_tokens),
+            model=model_name,
         )
         cancel_waiter = asyncio.ensure_future(stop.wait())
         try:

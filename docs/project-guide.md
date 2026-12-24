@@ -19,7 +19,10 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
   retain persona and execution trace metadata; users can inspect route, agents, tools, timings,
   document chunk references, and memory count. Users can rate answers, view private feedback
   analytics, and download up to 5,000 rated prompt/answer pairs as JSON. Step 25 is implemented and
-  awaits the user's commit. The local API accepts private PDF,
+  committed on `v1`. Step 26 adds locally generated Markdown/PDF exports with scope and date filters,
+  Markdown vault import through the existing guarded document index, date-filtered unified search
+  over chat, documents, tasks, memories, saved research reports, and decisions, and a user-consented
+  decision log. Step 26 is implemented and awaits the user's commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -45,6 +48,22 @@ Knowledge needed for this step: SQLAlchemy/Alembic schema changes and account-sc
 FastAPI request validation, local Ollama and Piper service integration, trace metadata design,
 React state and API wiring, accessible feedback controls, and browser JSON downloads. Persona
 instructions are response-style preferences; they do not change tool permissions or system rules.
+
+### Step 26: export, note import, unified search and decisions
+
+The authenticated Knowledge screen offers Markdown and PDF exports with selectable data scopes and
+date limits. Export generation excludes credentials and prompts and checks stored paths remain
+inside each user's local data folder. A folder selection imports UTF-8 Markdown notes through the
+existing parser, chunker, embedding service and path-safe storage. YAML front matter, tags, Obsidian
+wikilinks and derived backlinks are preserved as document and vector metadata. Unified search
+combines chat FTS5, document vector retrieval, and local lexical matching for tasks, memories,
+research files and consented decisions, then merges source ranks and applies a small recency boost.
+Memories and decisions are omitted when the account disables long-term memory. Decision records
+require explicit consent and remain account-scoped.
+
+Knowledge needed for this step: multipart folder uploads, YAML front matter, safe path handling,
+SQLite FTS5, Chroma vector search, reciprocal-rank fusion, UTC date filtering, SQLAlchemy migrations,
+ReportLab PDF layout, browser Blob downloads, and consent-aware storage.
 
 ### Python backend
 

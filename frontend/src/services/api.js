@@ -110,6 +110,40 @@ export function createApi({
     throw error;
   }
 
+  async function exportData({ format = "markdown", scopes = ["conversations", "research", "memories"], startDate, endDate } = {}) {
+    const headers = { Accept: format === "pdf" ? "application/pdf" : "text/markdown" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let response;
+    try {
+      response = await fetchImpl(`/api/exports${buildQuery({ format, scopes: scopes.join(","), start_date: startDate, end_date: endDate })}`, { headers });
+    } catch {
+      throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The export failed.");
+    }
+    return response.blob();
+  }
+
+  async function importNotes(files) {
+    const headers = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const form = new FormData();
+    for (const file of files) {
+      form.append("files", file, file.name);
+      form.append("relative_paths", file.webkitRelativePath || file.name);
+    }
+    let response;
+    try { response = await fetchImpl("/api/import/notes", { method: "POST", headers, body: form }); }
+    catch { throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?"); }
+    const data = await response.json().catch(() => null);
+    if (response.ok) return data;
+    throw new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The note import failed.");
+  }
+
   const id = encodeURIComponent;
   return {
     request,
@@ -136,6 +170,12 @@ export function createApi({
         query: { limit, before_id: beforeId },
       }),
     searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
+    searchAll: ({ q, startDate, endDate, limit = 30 }) => request("/api/search", { query: { q, start_date: startDate, end_date: endDate, limit } }),
+    exportData,
+    importNotes,
+    listDecisions: () => request("/api/decisions"),
+    createDecision: (body) => request("/api/decisions", { method: "POST", body }),
+    deleteDecision: (decisionId) => request(`/api/decisions/${id(decisionId)}`, { method: "DELETE" }),
     // models
     listModels: () => request("/api/models"),
     setCurrentModel: (model) => request("/api/models/current", { method: "PUT", body: { model } }),

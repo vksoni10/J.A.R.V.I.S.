@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 import uuid
 from pathlib import Path, PurePosixPath
@@ -57,7 +58,14 @@ class DocumentService:
             )
         return self._vectors
 
-    async def ingest(self, user_id: int, filename: str, content: bytes) -> Document:
+    async def ingest(
+        self,
+        user_id: int,
+        filename: str,
+        content: bytes,
+        *,
+        source_metadata: dict[str, Any] | None = None,
+    ) -> Document:
         safe_name = self._safe_filename(filename)
         extension = Path(safe_name).suffix.lower()
         content_type = SUPPORTED_TYPES.get(extension)
@@ -79,7 +87,7 @@ class DocumentService:
             raise InvalidInputError(
                 "Extracted document text exceeds the 2 million character indexing limit."
             )
-        chunks, metadata = self._chunk(sections)
+        chunks, metadata = self._chunk(sections, source_metadata)
         if not chunks:
             raise InvalidInputError("No readable text was found in the document.")
         if len(chunks) > MAX_DOCUMENT_CHUNKS:
@@ -109,6 +117,9 @@ class DocumentService:
                     status="indexed",
                     page_count=page_count,
                     chunk_count=len(chunks),
+                    metadata_json=json.dumps(source_metadata, ensure_ascii=False, default=str)
+                    if source_metadata
+                    else None,
                 )
                 await session.commit()
             await asyncio.to_thread(
@@ -234,7 +245,9 @@ class DocumentService:
         return cleaned
 
     @staticmethod
-    def _chunk(sections: list[TextSection]) -> tuple[list[str], list[dict[str, Any]]]:
+    def _chunk(
+        sections: list[TextSection], source_metadata: dict[str, Any] | None = None
+    ) -> tuple[list[str], list[dict[str, Any]]]:
         from langchain_text_splitters import RecursiveCharacterTextSplitter
 
         splitter = RecursiveCharacterTextSplitter(
@@ -249,7 +262,7 @@ class DocumentService:
             pieces = splitter.split_text(section.text)
             for piece in pieces:
                 chunks.append(f"{section.heading}\n{piece}" if section.heading else piece)
-                item: dict[str, Any] = {"heading": section.heading or ""}
+                item: dict[str, Any] = {"heading": section.heading or "", **(source_metadata or {})}
                 if section.page is not None:
                     item["page"] = section.page
                 metadata.append(item)

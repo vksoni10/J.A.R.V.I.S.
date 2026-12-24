@@ -26,6 +26,12 @@ export function createFakeApi(overrides = {}) {
     wsTicket: vi.fn(async () => ({ ticket: "ticket", expires_in_seconds: 30 })),
     listConversations: vi.fn(async () => []),
     listMessages: vi.fn(async () => []),
+    searchAll: vi.fn(async () => ({ results: [] })),
+    exportData: vi.fn(async () => new Blob(["# export"])),
+    importNotes: vi.fn(async () => ({ imported: [], errors: [] })),
+    listDecisions: vi.fn(async () => ({ decisions: [] })),
+    createDecision: vi.fn(async (body) => ({ id: 1, ...body })),
+    deleteDecision: vi.fn(async () => null),
     resourceStatus: vi.fn(async () => ({
       total_bytes: 16_000_000_000,
       available_bytes: 8_000_000_000,

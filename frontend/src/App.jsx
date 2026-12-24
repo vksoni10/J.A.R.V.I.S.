@@ -9,20 +9,21 @@ import MemoryPage from "./pages/MemoryPage.jsx";
 import ResearchPage from "./pages/ResearchPage.jsx";
 import TasksPage from "./pages/TasksPage.jsx";
 import AutomationPage from "./pages/AutomationPage.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
+import SystemMonitorPage from "./pages/SystemMonitorPage.jsx";
+import SettingsPage from "./pages/SettingsPage.jsx";
+import LogsPage from "./pages/LogsPage.jsx";
 
 export default function App() {
   return (
     <Layout>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute>
-              <ChatPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+        <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
+        <Route path="/system" element={<ProtectedRoute><SystemMonitorPage /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+        <Route path="/logs" element={<ProtectedRoute><LogsPage /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
         <Route path="/memory" element={<ProtectedRoute><MemoryPage /></ProtectedRoute>} />
         <Route path="/research" element={<ProtectedRoute><ResearchPage /></ProtectedRoute>} />

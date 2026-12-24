@@ -41,6 +41,18 @@ export function createFakeApi(overrides = {}) {
     })),
     transcribeAudio: vi.fn(async () => ({ text: "" })),
     synthesizeSpeech: vi.fn(async () => new Blob()),
+    systemOverview: vi.fn(async () => ({
+      health: { database: "online", model_service: "online", model: "qwen2.5:3b", model_installed: true },
+      uptime_seconds: 120,
+      metrics: { cpu_percent: 24, memory_percent: 50, memory_used_bytes: 8_000_000_000, memory_total_bytes: 16_000_000_000, disk_percent: 40, disk_used_bytes: 40_000_000_000, disk_total_bytes: 100_000_000_000 },
+      model_stats: {},
+      traces: [],
+    })),
+    systemLogs: vi.fn(async () => ({ enabled: true, entries: [] })),
+    listModels: vi.fn(async () => ({ available: true, current: "qwen2.5:3b", models: [{ name: "qwen2.5:3b", size_mb: 2000 }] })),
+    setCurrentModel: vi.fn(async (model) => ({ available: true, current: model, models: [{ name: model, size_mb: 2000 }] })),
+    getMemoryEnabled: vi.fn(async () => ({ enabled: true })),
+    setMemoryEnabled: vi.fn(async () => null),
     deleteConversation: vi.fn(async () => null),
     ...overrides,
   };

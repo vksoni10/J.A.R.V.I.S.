@@ -34,6 +34,23 @@ body {
   min-height: 100dvh;
 }
 
+.hud-header {
+  background:
+    radial-gradient(circle at 88% 22%, rgb(0 166 255 / 16%), transparent 26%),
+    linear-gradient(110deg, rgb(14 26 46 / 95%), rgb(8 13 24 / 96%));
+}
+
+.hud-gauge {
+  background: conic-gradient(var(--color-hud-accent) var(--gauge-value), var(--color-hud-secondary) 0);
+  box-shadow: 0 0 18px rgb(0 166 255 / 18%);
+  animation: gauge-glow 3s ease-in-out infinite alternate;
+}
+
+@keyframes gauge-glow {
+  from { filter: drop-shadow(0 0 1px rgb(72 216 255 / 15%)); }
+  to { filter: drop-shadow(0 0 5px rgb(72 216 255 / 45%)); }
+}
+
 /* A clear focus ring for keyboard users, on every element, in a colour that stands out. */
 :focus-visible {
   outline: 3px solid var(--color-hud-accent);

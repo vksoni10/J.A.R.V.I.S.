@@ -10,15 +10,21 @@ export default function Layout({ children }) {
   return (
     <div className="flex h-dvh flex-col">
       <SkipLink />
-      <header className="flex items-center justify-between gap-3 border-b border-hud-secondary px-4 py-2">
-        <p className="text-lg font-semibold tracking-widest text-hud-accent">JARVIS</p>
-        <div className="flex items-center gap-3">
-          {user && <Link to="/" className={btnSecondary}>Chat</Link>}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hud-secondary px-4 py-2">
+        <Link to="/" className="text-lg font-semibold tracking-widest text-hud-accent">JARVIS</Link>
+        <nav aria-label="Main navigation" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {user && <Link to="/" className={btnSecondary}>Dashboard</Link>}
+          {user && <Link to="/chat" className={btnSecondary}>Chat</Link>}
           {user && <Link to="/documents" className={btnSecondary}>Documents</Link>}
           {user && <Link to="/memory" className={btnSecondary}>Memory</Link>}
           {user && <Link to="/research" className={btnSecondary}>Research</Link>}
           {user && <Link to="/tasks" className={btnSecondary}>Tasks</Link>}
           {user && <Link to="/automation" className={btnSecondary}>Automation</Link>}
+          {user && <Link to="/system" className={btnSecondary}>System</Link>}
+          {user && <Link to="/logs" className={btnSecondary}>Logs</Link>}
+          {user && <Link to="/settings" className={btnSecondary}>Settings</Link>}
+        </nav>
+        <div className="flex items-center gap-3">
           <DisplaySettings />
           {user && (
             <>

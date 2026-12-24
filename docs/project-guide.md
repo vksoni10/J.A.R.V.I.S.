@@ -14,7 +14,7 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–22 are committed and tagged on `v1`; Step 23 is implemented and awaits its commit. The local API accepts private PDF,
+- Steps 16–23 are committed and tagged on `v1`; Step 24 is implemented and awaits its commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -221,6 +221,24 @@ is bound to the existing one-time approval hash. Tool execution is routed throug
 The Python calculation runner uses a strict AST subset in a timed isolated subprocess; imports,
 attribute access, filesystem APIs and network APIs are rejected. GUI automation remains disabled by
 default; no PyAutoGUI dependency is installed.
+
+### Step 24: HUD dashboard and system monitor
+
+The authenticated dashboard polls live host CPU, RAM and disk use, database and Ollama health for
+the local administrator, and shows each signed-in user's own recent answer traces. The monitor
+charts completed answer latency and shows in-memory model timing summaries to the administrator.
+`/api/system/overview` uses the existing local services; trace queries are scoped through the user's
+chat sessions and omit message text. The Logs page
+reads a bounded tail of the existing rotating JSON log and only returns redacted message fields;
+system telemetry and logs require the system-info permission. Settings exposes the selected local
+Ollama model to administrators and the signed-in user's memory enable switch. Display settings
+already support reduced motion, high contrast and text scaling; the HUD animation follows the
+reduced-motion preference. Gauges and charts use CSS and SVG, so no chart or animation dependency
+was added.
+
+Knowledge needed for this step: FastAPI authentication and role permissions, SQLAlchemy joins for
+user-scoped traces, psutil host metrics, bounded/redacted log reading, React polling and cleanup,
+SVG chart geometry, CSS conic gradients, and reduced-motion preferences.
 
 ### Step 18: document library
 

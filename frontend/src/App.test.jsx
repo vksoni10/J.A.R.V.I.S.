@@ -10,10 +10,10 @@ describe("routing and access", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Log in to JARVIS" })).toBeInTheDocument();
   });
 
-  it("shows the chat to a logged-in user", async () => {
+  it("shows the live dashboard to a logged-in user", async () => {
     const services = createServices({ session: loggedInSession() });
     renderWithProviders(<App />, { services, route: "/" });
-    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Welcome, ada" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
@@ -37,19 +37,19 @@ describe("routing and access", () => {
     });
     const services = createServices({ api, session: loggedInSession() });
     renderWithProviders(<App />, { services, route: "/" });
-    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Welcome, ada" })).toBeInTheDocument();
     expect(services.sessionStore.load()).not.toBeNull();
   });
 
   it("does not show the login page to someone who is already logged in", async () => {
     const services = createServices({ session: loggedInSession() });
     renderWithProviders(<App />, { services, route: "/login" });
-    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Welcome, ada" })).toBeInTheDocument();
   });
 
   it("shows a helpful page for unknown addresses", async () => {
     renderWithProviders(<App />, { services: createServices(), route: "/nowhere" });
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to chat" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/");
   });
 });

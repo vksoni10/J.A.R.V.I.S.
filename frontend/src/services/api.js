@@ -138,6 +138,10 @@ export function createApi({
     searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
     // models
     listModels: () => request("/api/models"),
+    setCurrentModel: (model) => request("/api/models/current", { method: "PUT", body: { model } }),
+    systemOverview: () => request("/api/system/overview"),
+    systemLogs: ({ limit = 100, level = "ALL" } = {}) =>
+      request("/api/system/logs", { query: { limit, level } }),
     resourceStatus: () => request("/api/system/resources"),
     voiceStatus: () => request("/api/voice/status"),
     transcribeAudio: (audio) => voiceRequest("/api/voice/transcribe", { audioFile: audio }),

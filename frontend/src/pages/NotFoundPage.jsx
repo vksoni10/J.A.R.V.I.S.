@@ -9,7 +9,7 @@ export default function NotFoundPage() {
       <p className="mt-2 text-hud-muted">There is nothing at this address.</p>
       <p className="mt-4">
         <Link to="/" className="text-hud-accent underline">
-          Back to chat
+          Back to dashboard
         </Link>
       </p>
     </div>

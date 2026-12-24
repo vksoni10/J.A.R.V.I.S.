@@ -15,6 +15,7 @@ export default function Layout({ children }) {
         <div className="flex items-center gap-3">
           {user && <Link to="/" className={btnSecondary}>Chat</Link>}
           {user && <Link to="/documents" className={btnSecondary}>Documents</Link>}
+          {user && <Link to="/memory" className={btnSecondary}>Memory</Link>}
           <DisplaySettings />
           {user && (
             <>

@@ -182,6 +182,29 @@ class DocumentService:
                 )
         return result
 
+    async def index_memory(self, user_id: int, memory_id: int, text: str) -> None:
+        encoded = await asyncio.to_thread(self.embeddings.encode, [text])
+        await asyncio.to_thread(
+            self.vectors.add_memory,
+            user_id=user_id,
+            memory_id=memory_id,
+            text=text,
+            embedding=encoded[0],
+        )
+
+    async def forget_memory(self, user_id: int, memory_id: int) -> None:
+        await asyncio.to_thread(self.vectors.delete_memory, user_id=user_id, memory_id=memory_id)
+
+    async def clear_memories(self, user_id: int) -> None:
+        await asyncio.to_thread(self.vectors.delete_user_memories, user_id=user_id)
+
+    async def retrieve_memories(self, user_id: int, query: str, limit: int = 5) -> list[str]:
+        encoded = await asyncio.to_thread(self.embeddings.encode, [query])
+        hits = await asyncio.to_thread(
+            self.vectors.search_memories, user_id=user_id, embedding=encoded[0], limit=limit
+        )
+        return [hit["text"] for hit in hits]
+
     async def delete(self, user_id: int, document_id: int) -> None:
         async with self.db.session_scope() as session:
             document = await DocumentRepository(session).get(user_id, document_id)

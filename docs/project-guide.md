@@ -14,12 +14,13 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–18 are implemented on branch `v1` and await commits. The local API accepts private PDF,
+- Steps 16–19 are implemented on branch `v1` and await commits. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
   and SQLite row. Step 17 adds hybrid retrieval and document answers. Step 18 adds the protected
-  browser document library for upload, status and deletion.
+  browser document library for upload, status and deletion. Step 19 adds explicit, user-owned local
+  memories with chat save/recall and a management screen.
 - Later steps must wait for their stated prerequisites. In particular, plugins follow MCP and
   mature security; vision follows resource guarding; full data portability follows completion of
   the data stores.
@@ -174,6 +175,16 @@ are MIT, and pypdfium2 uses BSD-3-Clause/Apache-2.0 components. Tesseract is a s
 program required only for scanned pages. Retrieved chunks now ground chat answers, with citation
 metadata persisted alongside assistant messages and source filenames and pages shown in chat.
 Browser document management remains Step 18.
+
+### Step 19: consented long-term memory
+
+Memory facts are stored per user in SQLite and embedded into a separate per-user Chroma collection.
+Chat retrieves relevant memories with the existing local MiniLM model only while memory is enabled.
+A user can explicitly say “remember that …” or “remember: …” to save a fact; documents and retrieved
+excerpts never create memories. The authenticated memory API and protected screen provide list,
+edit, delete, clear-all and enable controls; deletions remove corresponding vectors. Older chat turns
+are retained as a bounded extractive rolling summary without an extra model call. Memory context is
+marked as user-approved context, and document excerpts are explicitly treated as untrusted data.
 
 ### Step 18: document library
 

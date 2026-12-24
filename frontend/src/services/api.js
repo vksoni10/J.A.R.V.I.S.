@@ -157,5 +157,12 @@ export function createApi({
     listDocuments: () => request("/api/documents"),
     uploadDocument,
     deleteDocument: (documentId) => request(`/api/documents/${id(documentId)}`, { method: "DELETE" }),
+    listMemories: () => request("/api/memory"),
+    createMemory: (content) => request("/api/memory", { method: "POST", body: { content } }),
+    updateMemory: (memoryId, content) => request(`/api/memory/${id(memoryId)}`, { method: "PATCH", body: { content } }),
+    deleteMemory: (memoryId) => request(`/api/memory/${id(memoryId)}`, { method: "DELETE" }),
+    clearMemories: () => request("/api/memory", { method: "DELETE" }),
+    setMemoryEnabled: (enabled) => request(`/api/memory/enabled?enabled=${enabled}`, { method: "PUT" }),
+    getMemoryEnabled: () => request("/api/memory/enabled"),
   };
 }

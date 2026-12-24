@@ -25,6 +25,47 @@ class DocumentVectorStore:
         self._collection = self._client.get_or_create_collection(
             "jarvis_documents", metadata={"hnsw:space": "cosine"}
         )
+        self._memory_collection = self._client.get_or_create_collection(
+            "jarvis_memories", metadata={"hnsw:space": "cosine"}
+        )
+
+    def add_memory(
+        self, *, user_id: int, memory_id: int, text: str, embedding: list[float]
+    ) -> None:
+        with self._lock:
+            self._memory_collection.upsert(
+                ids=[f"u{user_id}-m{memory_id}"],
+                documents=[text],
+                embeddings=cast(Any, [embedding]),
+                metadatas=[{"user_id": str(user_id), "memory_id": str(memory_id)}],
+            )
+
+    def delete_memory(self, *, user_id: int, memory_id: int) -> None:
+        with self._lock:
+            self._memory_collection.delete(ids=[f"u{user_id}-m{memory_id}"])
+
+    def delete_user_memories(self, *, user_id: int) -> None:
+        with self._lock:
+            self._memory_collection.delete(where={"user_id": str(user_id)})
+
+    def search_memories(
+        self, *, user_id: int, embedding: list[float], limit: int = 5
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            result = self._memory_collection.query(
+                query_embeddings=cast(Any, [embedding]),
+                n_results=limit,
+                where={"user_id": str(user_id)},
+                include=["documents", "metadatas", "distances"],
+            )
+        documents = (result.get("documents") or [[]])[0]
+        metadatas = (result.get("metadatas") or [[]])[0]
+        distances = (result.get("distances") or [[]])[0]
+        return [
+            {"text": text, "metadata": metadata or {}, "distance": distance}
+            for text, metadata, distance in zip(documents, metadatas, distances, strict=True)
+            if text
+        ]
 
     def add(
         self,

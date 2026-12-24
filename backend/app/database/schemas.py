@@ -167,6 +167,17 @@ class ApprovalRead(ORMModel):
     resolved_at: datetime | None = None
 
 
+class DocumentRead(ORMModel):
+    id: int
+    filename: str
+    content_type: str
+    status: Literal["indexed", "failed"]
+    page_count: int
+    chunk_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class ToolExecutionRequest(BaseModel):
     tool: str = Field(min_length=1, max_length=100)
     arguments: dict[str, object]

@@ -13,14 +13,11 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 
 ## Current build position
 
-- Completed through Step 10 (Git tag `step-10`): backend foundation, persistence, authentication,
-  local model integration, chat streaming and UI, core algorithms, and request routing.
-- Current step: Step 11, planner, tools, and approvals. The first implementation slice adds typed
-  plan/tool shapes, cycle and dependency validation, a duplicate-safe registry, path checks, an
-  action fingerprint, and persisted approval request/decision endpoints. Tool execution and
--  approval-gated execution is complete and Step 11 is tagged.
-- Completed through Step 14 (local voice sessions). Step 12 adds the plan and approval panel to
-  chat.
+- Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
+- Current step: Step 16, RAG ingestion. The local API accepts private PDF, DOCX, TXT and Markdown
+  files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
+  stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
+  and SQLite row. Step 17 adds hybrid retrieval and document answers; Step 18 adds browser screens.
 - Later steps must wait for their stated prerequisites. In particular, plugins follow MCP and
   mature security; vision follows resource guarding; full data portability follows completion of
   the data stores.
@@ -58,6 +55,9 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 
 - `backend/app/main.py`: application construction, middleware, lifespan, and service wiring.
 - `backend/app/api/`: HTTP and WebSocket endpoints.
+- `backend/app/rag/document_parser.py`: validated text extraction and optional scanned-PDF OCR.
+- `backend/app/services/document_service.py`: per-user file, chunk, embedding and delete workflow.
+- `backend/app/rag/vector_store.py`: persistent local Chroma collection.
 - `backend/app/services/`: user-facing operations composed from repositories and model services.
 - `backend/app/database/`: SQLAlchemy models, schemas, migrations helpers, and repositories.
 - `backend/app/agents/`: route state, supervisor, LangGraph orchestrator, retries, and checkpointing.
@@ -152,6 +152,41 @@ Knowledge needed for this step: React state and effects, browser microphone trac
 `MediaRecorder`, Web Audio playback and analysers, authenticated REST and WebSocket requests,
 and how the UI maps local Piper voices and speed to synthesis parameters. The controls do not
 change chat transport or require a hosted service.
+
+### Step 16: RAG ingestion
+
+`POST /api/documents` accepts PDF, DOCX, TXT and Markdown files for the authenticated user.
+Uploads are size-limited, extension-checked, stored under a generated per-user path, and assigned
+a SHA-256 duplicate key. The parser extracts PDF text page by page, preserves DOCX heading context,
+and cleans text without executing document content. Empty PDF pages use local Tesseract OCR when
+the Tesseract executable is installed. Text is split into overlapping chunks with heading and page
+metadata, embedded with `sentence-transformers/all-MiniLM-L6-v2` on CPU, and persisted in a local
+Chroma collection. SQLite owns source metadata; vector metadata scopes every chunk by user and
+document. Chroma telemetry is disabled. `GET /api/documents` lists only the caller's files.
+`DELETE /api/documents/{id}` removes that user's vectors, stored file and metadata row.
+
+The model and package setup may download dependencies and the embedding model once. After they are
+present locally, parsing, embeddings, vectors and document storage run on this PC without a hosted
+service. Chroma and MiniLM are Apache-2.0; pypdf is BSD-3-Clause, python-docx and the text splitter
+are MIT, and pypdfium2 uses BSD-3-Clause/Apache-2.0 components. Tesseract is a separate free local
+program required only for scanned pages. The upload endpoint does not make document contents
+available to chat yet; retrieval and citations are Step 17, and browser management is Step 18.
+
+From the repository root, install the Python additions and update the SQLite schema with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe scripts\migrate.py
+.\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('sentence-transformers/all-MiniLM-L6-v2', cache_dir='data/models/huggingface/hub')"
+winget install -e --id UB-Mannheim.TesseractOCR
+```
+
+The last command installs Tesseract for scanned-page OCR; text-based PDFs do not need it.
+
+Knowledge needed for this step: multipart upload validation, safe generated file paths, PDF and
+DOCX parsing, OCR, heading-aware chunking, sentence embeddings, persistent vector metadata, and
+compensating cleanup across SQLite, Chroma and the filesystem. Embedding inference defaults to CPU
+to keep VRAM use away from the 4 GB GPU; model loading is lazy so startup does not load PyTorch.
 
 ## Local development checks
 

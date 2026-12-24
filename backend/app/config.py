@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     enable_agent_checkpoints: bool = True
     checkpoint_database: str = "./data/sqlite/checkpoints.db"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_cache_directory: str = "./data/models/huggingface/hub"
     whisper_model: str = "base"
     tts_engine: str = "piper"
     wake_word: str = "hey_jarvis"
@@ -75,6 +76,7 @@ class Settings(BaseSettings):
     # Storage
     database_url: str = "sqlite:///./data/sqlite/jarvis.db"
     chroma_persist_directory: str = "./data/chromadb"
+    document_directory: str = "./data/documents"
     export_directory: str = "./data/exports"
     plugin_directory: str = "./backend/plugins"
     max_upload_mb: int = Field(default=50, ge=1, le=1024)
@@ -191,6 +193,8 @@ def runtime_directories(settings: Settings) -> list[Path]:
     """Folders the app needs to exist before it starts serving."""
     dirs = [
         settings.resolve_path(settings.chroma_persist_directory),
+        settings.resolve_path(settings.embedding_cache_directory),
+        settings.resolve_path(settings.document_directory),
         settings.resolve_path(settings.export_directory),
         BACKEND_DIR / "logs",
     ]

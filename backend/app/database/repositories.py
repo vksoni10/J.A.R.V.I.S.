@@ -27,6 +27,7 @@ from app.database.models import (
     AuthSession,
     ChatSession,
     Conversation,
+    Document,
     Feedback,
     Message,
     Setting,
@@ -514,3 +515,42 @@ class ApprovalRepository:
             ),
         )
         return result.rowcount == 1
+
+
+class DocumentRepository:
+    """Look up indexed files only in the authenticated user's namespace."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create(self, **values: Any) -> Document:
+        document = Document(**values)
+        self.session.add(document)
+        await self.session.flush()
+        return document
+
+    async def get(self, user_id: int, document_id: int) -> Document | None:
+        result = await self.session.execute(
+            select(Document).where(Document.user_id == user_id, Document.id == document_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_hash(self, user_id: int, content_hash: str) -> Document | None:
+        result = await self.session.execute(
+            select(Document).where(
+                Document.user_id == user_id, Document.content_hash == content_hash
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def list(self, user_id: int) -> list[Document]:
+        result = await self.session.execute(
+            select(Document)
+            .where(Document.user_id == user_id)
+            .order_by(Document.created_at.desc(), Document.id.desc())
+        )
+        return list(result.scalars())
+
+    async def delete(self, document: Document) -> None:
+        await self.session.delete(document)
+        await self.session.flush()

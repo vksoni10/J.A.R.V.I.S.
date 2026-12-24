@@ -2,6 +2,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { btnSecondary } from "../../styles/classes.js";
 import DisplaySettings from "./DisplaySettings.jsx";
 import SkipLink from "./SkipLink.jsx";
+import { Link } from "react-router-dom";
 
 /** The page frame: skip link, header with account and display controls, then the page. */
 export default function Layout({ children }) {
@@ -12,6 +13,8 @@ export default function Layout({ children }) {
       <header className="flex items-center justify-between gap-3 border-b border-hud-secondary px-4 py-2">
         <p className="text-lg font-semibold tracking-widest text-hud-accent">JARVIS</p>
         <div className="flex items-center gap-3">
+          {user && <Link to="/" className={btnSecondary}>Chat</Link>}
+          {user && <Link to="/documents" className={btnSecondary}>Documents</Link>}
           <DisplaySettings />
           {user && (
             <>

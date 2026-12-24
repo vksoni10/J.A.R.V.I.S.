@@ -91,6 +91,25 @@ export function createApi({
     return responseAudio ? response.blob() : response.json();
   }
 
+  async function uploadDocument(file) {
+    const headers = { Accept: "application/json" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const form = new FormData();
+    form.append("document", file, file.name);
+    let response;
+    try {
+      response = await fetchImpl("/api/documents", { method: "POST", headers, body: form });
+    } catch {
+      throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?");
+    }
+    const data = await response.json().catch(() => null);
+    if (response.ok) return data;
+    const error = new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The upload failed.");
+    if (response.status === 401 && token) onUnauthorized(error);
+    throw error;
+  }
+
   const id = encodeURIComponent;
   return {
     request,
@@ -135,5 +154,8 @@ export function createApi({
         method: "POST",
         body: { decision },
       }),
+    listDocuments: () => request("/api/documents"),
+    uploadDocument,
+    deleteDocument: (documentId) => request(`/api/documents/${id(documentId)}`, { method: "DELETE" }),
   };
 }

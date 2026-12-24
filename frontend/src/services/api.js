@@ -169,5 +169,6 @@ export function createApi({
     todayTasks: () => request("/api/tasks/today"),
     createTask: (body) => request("/api/tasks", { method: "POST", body }),
     updateTask: (taskId, completed) => request(`/api/tasks/${id(taskId)}`, { method: "PATCH", body: { completed } }),
+    previewOrganize: (root) => request("/api/automation/organize/preview", { method: "POST", body: { root } }),
   };
 }

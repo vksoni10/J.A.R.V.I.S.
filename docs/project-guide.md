@@ -14,7 +14,7 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–21 are committed and tagged on `v1`; Step 22 is implemented and awaits its commit. The local API accepts private PDF,
+- Steps 16–22 are committed and tagged on `v1`; Step 23 is implemented and awaits its commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -212,6 +212,15 @@ desktop notifications remain pending for retry. Plyer displays notifications loc
 authenticated task API and protected Tasks page create tasks, list priority-ordered work, complete
 items and show a daily summary. Chat and voice task-intent turns receive the current summary from
 the task database. The scheduler is disabled in tests; the database remains the source of truth.
+
+### Step 23: coding and computer automation
+
+The Automation page previews an extension-based Downloads organization plan; the write tool
+revalidates each source and destination against configured allowed directories, and the exact preview
+is bound to the existing one-time approval hash. Tool execution is routed through MCP and audited.
+The Python calculation runner uses a strict AST subset in a timed isolated subprocess; imports,
+attribute access, filesystem APIs and network APIs are rejected. GUI automation remains disabled by
+default; no PyAutoGUI dependency is installed.
 
 ### Step 18: document library
 

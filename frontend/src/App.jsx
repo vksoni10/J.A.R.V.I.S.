@@ -8,6 +8,7 @@ import DocumentsPage from "./pages/DocumentsPage.jsx";
 import MemoryPage from "./pages/MemoryPage.jsx";
 import ResearchPage from "./pages/ResearchPage.jsx";
 import TasksPage from "./pages/TasksPage.jsx";
+import AutomationPage from "./pages/AutomationPage.jsx";
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/memory" element={<ProtectedRoute><MemoryPage /></ProtectedRoute>} />
         <Route path="/research" element={<ProtectedRoute><ResearchPage /></ProtectedRoute>} />
         <Route path="/tasks" element={<ProtectedRoute><TasksPage /></ProtectedRoute>} />
+        <Route path="/automation" element={<ProtectedRoute><AutomationPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

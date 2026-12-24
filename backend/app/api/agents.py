@@ -20,6 +20,12 @@ from app.security.authorization import has_permission
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 
+@router.get("/tools")
+async def discover_tools(_: CurrentAuth, request: Request) -> list[dict[str, str]]:
+    """Discover the locally available tools through MCP."""
+    return await request.app.state.mcp_tools.list_tools()
+
+
 @router.post("/tools/execute")
 async def execute_tool(
     body: ToolExecutionRequest, context: CurrentAuth, session: SessionDep, request: Request
@@ -57,7 +63,7 @@ async def execute_tool(
             "Approval is missing, expired, already used, or for another action."
         )
 
-    result = await tool.handler(arguments)
+    result = await request.app.state.mcp_tools.call(tool.name, args)
     await AuditRepository(session).record(
         "tool_executed",
         user_id=context.user.id,

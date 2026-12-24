@@ -14,7 +14,7 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 ## Current build position
 
 - Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–19 are committed and tagged on `v1`; Step 20 is implemented and awaits its commit. The local API accepts private PDF,
+- Steps 16–20 are committed and tagged on `v1`; Step 21 is implemented and awaits its commit. The local API accepts private PDF,
   DOCX, TXT and Markdown
   files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
   stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
@@ -194,6 +194,15 @@ It extracts bounded text, caches fetched pages for five minutes, and asks the lo
 synthesize a cited report. Reports are saved under the configured local export directory, partitioned
 by user. Search/fetch failures return a clear service error when offline; `ENABLE_INTERNET=false`
 disables the endpoint. Web content is treated as untrusted data in the synthesis prompt.
+
+### Step 21: local MCP tool bridge
+
+The existing allowlisted tool registry is exposed through the MCP Python SDK over an in-process
+memory transport; it opens no listening port and starts no external process. The authenticated
+`GET /api/agents/tools` discovers the MCP tool catalog. Existing tool execution still validates
+account permission, typed arguments and sensitive-action approval before MCP invocation, then writes
+the existing audit log after success. MCP discovery and invocation have a 10-second timeout. This
+keeps current path guards and approvals as the authority while moving calls through MCP.
 
 ### Step 18: document library
 

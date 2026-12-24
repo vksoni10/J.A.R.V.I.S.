@@ -44,6 +44,7 @@ from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
 from app.services.document_service import DocumentService
 from app.tools.filesystem import build_tool_registry
+from app.tools.mcp_bridge import MCPToolBridge
 from app.voice import VoiceService
 
 logger = logging.getLogger(__name__)
@@ -176,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     tools = build_tool_registry(settings)
+    mcp_tools = MCPToolBridge(tools)
     registry = AgentRegistry()
     supervisor = Supervisor(
         backend=model_manager,
@@ -219,6 +221,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.resources = resource_guard
     app.state.registry = registry
     app.state.tools = tools
+    app.state.mcp_tools = mcp_tools
     app.state.orchestrator = orchestrator
     app.state.voice = VoiceService(settings)
     app.state.documents = DocumentService(db, settings)

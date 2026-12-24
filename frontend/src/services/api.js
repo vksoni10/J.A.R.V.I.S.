@@ -90,6 +90,7 @@ export function createApi({
     searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
     // models
     listModels: () => request("/api/models"),
+    resourceStatus: () => request("/api/system/resources"),
     executeTool: (tool, arguments_, approvalId = null) =>
       request("/api/agents/tools/execute", {
         method: "POST",

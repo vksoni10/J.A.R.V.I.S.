@@ -11,3 +11,4 @@ alembic
 argon2-cffi
 langgraph
 langgraph-checkpoint-sqlite
+psutil

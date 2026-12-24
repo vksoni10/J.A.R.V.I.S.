@@ -8,6 +8,7 @@ import ErrorBanner from "../components/common/ErrorBanner.jsx";
 import LiveRegion from "../components/common/LiveRegion.jsx";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 import { useChat } from "../hooks/useChat.js";
+import ResourceWarning from "../components/common/ResourceWarning.jsx";
 import { formatStats } from "../utils/format.js";
 
 const CONNECTION_HINTS = {
@@ -20,6 +21,7 @@ export default function ChatPage() {
   usePageTitle("Chat");
   const chat = useChat();
   const [announcement, setAnnouncement] = useState("");
+  const [resources, setResources] = useState(null);
   const wasGenerating = useRef(false);
 
   const active = chat.conversations.find((conversation) => conversation.id === chat.activeId);
@@ -32,6 +34,19 @@ export default function ChatPage() {
     else if (!chat.generating && wasGenerating.current) setAnnouncement("Reply complete.");
     wasGenerating.current = chat.generating;
   }, [chat.generating]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => chat.api.resourceStatus().then((status) => {
+      if (active) setResources(status);
+    }).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [chat.api]);
 
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-1">
@@ -51,6 +66,7 @@ export default function ChatPage() {
           <ConnectionStatus status={chat.connection} />
         </div>
         <ErrorBanner error={chat.error} onDismiss={chat.dismissError} />
+        <ResourceWarning status={resources} />
         <AgentPlanPanel plan={chat.route?.plan} api={chat.api} />
         <ChatWindow
           messages={chat.messages}

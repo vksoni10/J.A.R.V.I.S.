@@ -2,7 +2,8 @@
 
 Record every measurement here. Quote only measured numbers in the README.
 
-Hardware: [CPU, RAM, GPU, OS]. Date: [fill in].
+Hardware: 16 GB RAM, NVIDIA RTX 3050 Ti; CPU, OS, and GPU VRAM not recorded yet.
+Date: [fill in when measurements are run].
 
 ## Model speed (from check_prereqs.py --smoke)
 

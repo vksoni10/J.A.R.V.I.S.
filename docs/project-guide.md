@@ -18,7 +18,9 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 - Current step: Step 11, planner, tools, and approvals. The first implementation slice adds typed
   plan/tool shapes, cycle and dependency validation, a duplicate-safe registry, path checks, an
   action fingerprint, and persisted approval request/decision endpoints. Tool execution and
-  approval-gated consumption remain to be completed before Step 11 is done.
+-  approval-gated execution is complete and Step 11 is tagged.
+- Completed through Step 13 (resource guard); Step 14 is next. Step 12 adds the plan and approval
+  panel to chat.
 - Later steps must wait for their stated prerequisites. In particular, plugins follow MCP and
   mature security; vision follows resource guarding; full data portability follows completion of
   the data stores.
@@ -76,7 +78,15 @@ graph must reject cycles and only schedule ready steps. Tool arguments are valid
 schemas. Sensitive actions pause for a persisted, expiring approval bound to a hash of the exact
 action; execution recomputes and checks that hash. File operations must resolve paths safely and
 stay inside configured allowed directories. Record what was actually called and its outcome for
-the answer trace. The UI for observing and approving plans belongs to Step 12.
+the answer trace. Step 12 adds the UI for observing and approving plans.
+
+### Step 13: resource guard
+
+`ResourceGuard` reads physical memory through psutil. Before each model request,
+`ModelManager` estimates the model's runtime footprint from its installed size plus a 25 percent
+overhead and 512 MiB reserve. Loads that exceed available RAM fail with a clear resource-limit
+error; high usage is reported by the authenticated `/api/system/resources` endpoint and shown in
+the chat UI. Ollama receives a keep-alive duration derived from the configured idle-unload minutes.
 
 ## Local development checks
 

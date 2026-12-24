@@ -26,6 +26,7 @@ from app.llm.types import (
     ChatStats,
     ModelInfo,
 )
+from app.monitoring.resource_guard import ModelLoadRefused, ResourceGuard
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +52,15 @@ class ModelManager:
         default_model: str,
         keep_alive: str,
         history_size: int = 100,
+        resource_guard: ResourceGuard | None = None,
+        enforce_resource_guard: bool = False,
     ) -> None:
         self.client = client
         self._db = db
         self.default_model = default_model
         self.keep_alive = keep_alive
+        self.resource_guard = resource_guard or ResourceGuard()
+        self.enforce_resource_guard = enforce_resource_guard
         self._current: str | None = None
         self._stats: deque[ChatStats] = deque(maxlen=history_size)
 
@@ -118,6 +123,7 @@ class ModelManager:
         think: bool | None = False,
     ) -> AsyncGenerator[ChatChunk, None]:
         chosen = model or await self.current_model()
+        await self._check_model_capacity(chosen)
         inner = self.client.chat_stream(
             chosen,
             messages,
@@ -170,6 +176,31 @@ class ModelManager:
 
     async def unload_current(self) -> None:
         await self.client.unload(await self.current_model())
+
+    async def _check_model_capacity(self, model: str) -> None:
+        """Preflight memory before asking Ollama to load a model for a chat request."""
+        if not self.enforce_resource_guard:
+            return
+        try:
+            installed = await self.client.list_models()
+        except OllamaUnavailableError:
+            return  # let the normal request return its established Ollama-unavailable error
+        info = next((item for item in installed if item.name == model), None)
+        if info is None:
+            return  # Ollama reports the missing model with its normal, specific error
+        if info.size_bytes <= 0:
+            return  # a test double or unusual Ollama response supplied no usable size
+        try:
+            if any(item.name == model for item in await self.client.running_models()):
+                return  # memory is already allocated; do not block a request using a loaded model
+        except OllamaUnavailableError:
+            return
+        try:
+            self.resource_guard.check_model_load(info.size_bytes)
+        except ModelLoadRefused as exc:
+            from app.exceptions import ResourceLimitError
+
+            raise ResourceLimitError(str(exc)) from exc
 
     # --- performance numbers --------------------------------------------------------------
 

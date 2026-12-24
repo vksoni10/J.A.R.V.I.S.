@@ -81,6 +81,10 @@ class ServiceUnavailableError(JarvisError):
     default_message = "A required service is unavailable."
 
 
+class ResourceLimitError(ServiceUnavailableError):
+    code = "resource_limit"
+
+
 class OllamaUnavailableError(ServiceUnavailableError):
     code = "llm_unavailable"
 

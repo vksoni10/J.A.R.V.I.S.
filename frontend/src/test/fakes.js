@@ -26,6 +26,13 @@ export function createFakeApi(overrides = {}) {
     wsTicket: vi.fn(async () => ({ ticket: "ticket", expires_in_seconds: 30 })),
     listConversations: vi.fn(async () => []),
     listMessages: vi.fn(async () => []),
+    resourceStatus: vi.fn(async () => ({
+      total_bytes: 16_000_000_000,
+      available_bytes: 8_000_000_000,
+      used_percent: 50,
+      warning: false,
+      warning_threshold_percent: 80,
+    })),
     deleteConversation: vi.fn(async () => null),
     ...overrides,
   };

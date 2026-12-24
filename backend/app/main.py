@@ -27,6 +27,7 @@ from app.exceptions import build_error_response, register_exception_handlers
 from app.llm.model_manager import ModelManager
 from app.llm.ollama_client import OllamaClient
 from app.monitoring.logger import reset_request_id, set_request_id, setup_logging
+from app.monitoring.resource_guard import ResourceGuard
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
@@ -151,8 +152,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         connect_timeout=settings.request_timeout_seconds,
         read_timeout=settings.llm_read_timeout_seconds,
     )
+    resource_guard = ResourceGuard(settings.ram_warn_threshold_percent)
     model_manager = ModelManager(
-        llm_client, db, default_model=settings.ollama_model, keep_alive=settings.model_keep_alive
+        llm_client,
+        db,
+        default_model=settings.ollama_model,
+        keep_alive=f"{settings.model_idle_unload_minutes}m",
+        resource_guard=resource_guard,
+        enforce_resource_guard=settings.app_env != "test",
     )
 
     tools = build_tool_registry(settings)
@@ -196,6 +203,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db = db
     app.state.llm = llm_client
     app.state.models = model_manager
+    app.state.resources = resource_guard
     app.state.registry = registry
     app.state.tools = tools
     app.state.orchestrator = orchestrator

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app import __version__
 from app.database.database import Database
 from app.database.migrations import head_revision
-from app.dependencies import SettingsDep
+from app.dependencies import CurrentAuth, SettingsDep
 from app.exceptions import ServiceUnavailableError
 
 router = APIRouter(tags=["system"])
@@ -60,3 +60,15 @@ async def ready(request: Request) -> ReadyResponse:
             "The database schema is out of date. Run: python scripts/migrate.py"
         )
     return ReadyResponse(status="ready", database="ok", schema_version=current)
+
+
+@router.get("/api/system/resources", summary="Current memory use and model load warning")
+async def resources(_: CurrentAuth, request: Request) -> dict[str, int | float | bool]:
+    status = request.app.state.resources.status()
+    return {
+        "total_bytes": status.total_bytes,
+        "available_bytes": status.available_bytes,
+        "used_percent": status.used_percent,
+        "warning": status.warning,
+        "warning_threshold_percent": status.warning_threshold_percent,
+    }

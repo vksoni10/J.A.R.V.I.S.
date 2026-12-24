@@ -90,5 +90,15 @@ export function createApi({
     searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
     // models
     listModels: () => request("/api/models"),
+    executeTool: (tool, arguments_, approvalId = null) =>
+      request("/api/agents/tools/execute", {
+        method: "POST",
+        body: { tool, arguments: arguments_, approval_id: approvalId },
+      }),
+    decideApproval: (approvalId, decision) =>
+      request(`/api/approvals/${id(approvalId)}/decision`, {
+        method: "POST",
+        body: { decision },
+      }),
   };
 }

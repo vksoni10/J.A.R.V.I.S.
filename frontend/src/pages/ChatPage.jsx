@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ChatInput from "../components/Chat/ChatInput.jsx";
+import AgentPlanPanel from "../components/Chat/AgentPlanPanel.jsx";
 import ChatWindow from "../components/Chat/ChatWindow.jsx";
 import ConversationList from "../components/Chat/ConversationList.jsx";
 import ConnectionStatus from "../components/common/ConnectionStatus.jsx";
@@ -50,6 +51,7 @@ export default function ChatPage() {
           <ConnectionStatus status={chat.connection} />
         </div>
         <ErrorBanner error={chat.error} onDismiss={chat.dismissError} />
+        <AgentPlanPanel plan={chat.route?.plan} api={chat.api} />
         <ChatWindow
           messages={chat.messages}
           streamingText={chat.streamingText}

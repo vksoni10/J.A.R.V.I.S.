@@ -96,6 +96,7 @@ export function useChat() {
 
   return {
     ...state,
+    api,
     generating: Boolean(state.streaming),
     streamingText: visibleStreamingText(state),
     select,

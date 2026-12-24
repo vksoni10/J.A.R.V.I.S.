@@ -12,6 +12,7 @@ export const initialChatState = {
   streaming: null, // { conversationId, text } while a reply is arriving
   lastStats: null, // speed numbers of the most recent reply
   error: null, // { code, message }
+  route: null,
 };
 
 function moveToTop(conversations, conversation) {
@@ -46,8 +47,12 @@ function applyFrame(state, frame) {
         messages: visible ? [...state.messages, message] : state.messages,
         streaming: { conversationId: message.conversation_id, text: "" },
         error: null,
+        route: null,
       };
     }
+
+    case "route":
+      return { ...state, route: frame };
 
     case "token":
       if (!state.streaming) return state;

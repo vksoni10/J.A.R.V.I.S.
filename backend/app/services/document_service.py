@@ -212,9 +212,21 @@ class DocumentService:
     async def retrieve_memories(self, user_id: int, query: str, limit: int = 5) -> list[str]:
         encoded = await asyncio.to_thread(self.embeddings.encode, [query])
         hits = await asyncio.to_thread(
-            self.vectors.search_memories, user_id=user_id, embedding=encoded[0], limit=limit
+            self.vectors.search_memories,
+            user_id=user_id,
+            embedding=encoded[0],
+            limit=max(limit * 4, 20),
         )
-        return [hit["text"] for hit in hits]
+        query_terms = set(re.findall(r"[\w]{2,}", query.casefold()))
+        ranked: list[tuple[float, str]] = []
+        for hit in hits:
+            text = hit["text"]
+            memory_terms = set(re.findall(r"[\w]{2,}", text.casefold()))
+            lexical = len(query_terms & memory_terms) / len(query_terms) if query_terms else 0.0
+            semantic = 1.0 / (1.0 + max(0.0, float(hit["distance"])))
+            ranked.append((0.45 * semantic + 0.55 * lexical, text))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        return [text for score, text in ranked[:limit] if score >= 0.35]
 
     async def delete(self, user_id: int, document_id: int) -> None:
         async with self.db.session_scope() as session:

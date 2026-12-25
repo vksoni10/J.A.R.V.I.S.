@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from app.services.chat_service import ChatService
+from app.services.document_service import DocumentService
 
 
 def test_memory_api_requires_authentication(client: TestClient) -> None:
@@ -62,3 +63,23 @@ def test_rolling_summary_is_bounded_and_extracts_only_chat_messages() -> None:
     assert "Fact 29" in summary
     assert "Fact 0" not in summary
     assert len(summary) <= 4000
+
+
+async def test_memory_retrieval_uses_lexical_overlap_and_filters_weak_matches() -> None:
+    class Embeddings:
+        def encode(self, _texts):
+            return [[1.0]]
+
+    class Vectors:
+        def search_memories(self, **_kwargs):
+            return [
+                {"text": "User prefers concise answers", "distance": 0.6},
+                {"text": "User owns a blue bicycle", "distance": 0.2},
+            ]
+
+    service = DocumentService.__new__(DocumentService)
+    service._embeddings = Embeddings()
+    service._vectors = Vectors()
+    result = await service.retrieve_memories(1, "Does the user prefer concise answers?", limit=2)
+    assert result[0] == "User prefers concise answers"
+    assert len(result) == 2

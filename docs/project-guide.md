@@ -22,7 +22,8 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
   embeds heading-aware chunks locally and stores them in per-user Chroma namespaces. Step 17 adds
   hybrid retrieval; Step 18 adds the browser library; Step 19 adds user-approved memories.
 - Step 29 is committed and tagged: reviewed local MCP plugins and full account data export/deletion
-  with a verification report. Step 30 is the accessibility audit; Step 31 is security hardening.
+  with a verification report. Step 30 is committed and tagged for accessibility; Step 31 is the
+  security hardening audit recorded in `docs/security-hardening.md`.
 
 ## Knowledge stack
 
@@ -412,6 +413,34 @@ npm run lint
 npm test
 npm run build
 ```
+
+### Step 31: security hardening
+
+Step 31 attacks the implemented trust boundaries with local adversarial tests. Coverage includes
+prompt injection in retrieved notes, research pages and images; one-time action approval; URL and
+redirect SSRF checks; path traversal; watched-folder allowlists; plugin grant narrowing; re-auth for
+export and typed account deletion; deletion residue; and secret redaction. The full threat-by-threat
+evidence and accepted limits are in [security-hardening.md](security-hardening.md).
+
+Knowledge needed: prompt injection boundaries, FastAPI dependency and account scoping, DNS/IP
+validation, redirect handling, path canonicalization and symlink checks, exact-action hashes, plugin
+manifest checksums, export manifests, SHA-256 integrity, secret redaction, and the distinction
+the validated restore process and its local index rebuild.
+
+Research requests connect to a pinned public IP that passed DNS validation while HTTPS continues to
+verify the original hostname. Each redirect gets checked and pinned again. This uses the httpcore
+network-backend hook wrapped by httpx, so review it when updating those dependencies. Plugin
+subprocesses also run with the current Windows user's OS permissions and are not OS-sandboxed. The
+reported parse5 denial-of-service
+advisory was fixed by updating the frontend test-only jsdom dependency to 31.3.0; `npm audit` now
+reports zero vulnerabilities. The Python advisory service did not complete its scan in this
+environment, so no clean pip-audit result is claimed.
+
+The full export can be restored through Data & privacy into an empty account. Restore re-checks the
+archive manifest and checksums before writing data, keeps the destination account's credentials and
+permissions, remaps record IDs, and rebuilds document and memory indexes with local services. It
+rejects non-empty accounts. Watched-folder paths and pending action approvals are intentionally
+excluded because paths are machine-specific and approvals must never be replayed from a backup.
 
 ### Step 18: document library
 

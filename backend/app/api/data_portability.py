@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Annotated
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.dependencies import CurrentAuth
@@ -39,6 +40,21 @@ async def export_full_bundle(
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="jarvis-data-bundle.zip"'},
     )
+
+
+@router.post("/restore")
+async def restore_full_bundle(
+    context: CurrentAuth,
+    request: Request,
+    password: Annotated[str, Form(min_length=1, max_length=128)],
+    bundle: Annotated[UploadFile, File()],
+) -> dict[str, object]:
+    """Re-authenticate and restore a validated bundle into the current empty account."""
+    await _reauthenticate(context, password)
+    payload = await bundle.read(100 * 1024 * 1024 + 1)
+    if len(payload) > 100 * 1024 * 1024:
+        raise InvalidInputError("Restore bundles must be no larger than 100 MB.")
+    return await request.app.state.data_portability.restore_bundle(context.user.id, payload)
 
 
 @router.delete("")

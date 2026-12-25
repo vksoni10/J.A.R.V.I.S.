@@ -141,6 +141,23 @@ export function createApi({
     throw error;
   }
 
+  async function restoreFullData(password, bundle) {
+    const headers = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const form = new FormData();
+    form.append("password", password);
+    form.append("bundle", bundle, bundle.name);
+    let response;
+    try { response = await fetchImpl("/api/data/restore", { method: "POST", headers, body: form }); }
+    catch { throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?"); }
+    const data = await response.json().catch(() => null);
+    if (response.ok) return data;
+    const error = new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The restore failed.");
+    if (response.status === 401 && token) onUnauthorized(error);
+    throw error;
+  }
+
   async function importNotes(files) {
     const headers = {};
     const token = getToken();
@@ -202,6 +219,7 @@ export function createApi({
     searchAll: ({ q, startDate, endDate, limit = 30 }) => request("/api/search", { query: { q, start_date: startDate, end_date: endDate, limit } }),
     exportData,
     exportFullData,
+    restoreFullData,
     deleteAccountData: (body) => request("/api/data", { method: "DELETE", body }),
     listPlugins: () => request("/api/plugins"),
     reviewPlugin: (name, body) => request(`/api/plugins/${id(name)}/review`, { method: "PUT", body }),

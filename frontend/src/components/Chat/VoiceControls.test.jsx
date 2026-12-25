@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import VoiceControls, { isSleepCommand, takeCompleteSentences } from "./VoiceControls.jsx";
 
@@ -31,7 +31,8 @@ describe("VoiceControls", () => {
       }),
     };
     render(<VoiceControls api={api} onTranscript={vi.fn()} lastReply="Hi" />);
-    expect(await screen.findByRole("button", { name: "Start voice session" })).toBeEnabled();
+    const start = screen.getByRole("button", { name: "Start voice session" });
+    await waitFor(() => expect(start).toBeEnabled());
     expect(screen.getByRole("button", { name: "Repeat" })).toBeDisabled();
   });
 

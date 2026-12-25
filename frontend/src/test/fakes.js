@@ -29,6 +29,7 @@ export function createFakeApi(overrides = {}) {
     searchAll: vi.fn(async () => ({ results: [] })),
     exportData: vi.fn(async () => new Blob(["# export"])),
     exportFullData: vi.fn(async () => new Blob()),
+    restoreFullData: vi.fn(async () => ({ restored: true, documents: 0, memories: 0, records: 0 })),
     deleteAccountData: vi.fn(async () => ({ verified: true })),
     listPlugins: vi.fn(async () => ({ enabled_by_config: false, plugins: [] })),
     reviewPlugin: vi.fn(async (name, body) => ({ name, ...body })),

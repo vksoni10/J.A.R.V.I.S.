@@ -32,6 +32,7 @@ from app.api import (
     models,
     personas,
     research,
+    step28,
     system,
     tasks,
     voice,
@@ -52,6 +53,7 @@ from app.services.chat_service import ChatService
 from app.services.document_service import DocumentService
 from app.services.knowledge_graph import KnowledgeGraphService
 from app.services.scheduler_service import ReminderScheduler
+from app.services.suggestion_service import SuggestionService
 from app.services.task_service import TaskService
 from app.services.watch_folder_service import WatchFolderService
 from app.tools.filesystem import build_tool_registry
@@ -190,10 +192,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     tools = build_tool_registry(settings)
     mcp_tools = MCPToolBridge(tools)
     task_service = TaskService(db)
+    suggestion_service = SuggestionService(db, settings)
     document_service = DocumentService(db, settings)
     knowledge_graph_service = KnowledgeGraphService(db, settings, model_manager, document_service)
     watch_folder_service = WatchFolderService(
-        db, settings, document_service, knowledge_graph_service
+        db, settings, document_service, knowledge_graph_service, suggestion_service
     )
     reminder_scheduler = ReminderScheduler(task_service)
     registry = AgentRegistry()
@@ -246,6 +249,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.tools = tools
     app.state.mcp_tools = mcp_tools
     app.state.tasks = task_service
+    app.state.suggestions = suggestion_service
     app.state.orchestrator = orchestrator
     app.state.voice = VoiceService(settings)
     app.state.documents = document_service
@@ -276,6 +280,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(system.router)
+    app.include_router(step28.router)
     app.include_router(auth.router)
     app.include_router(models.router)
     app.include_router(approvals.router)

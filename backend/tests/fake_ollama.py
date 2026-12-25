@@ -14,10 +14,12 @@ class FakeOllama:
         models: tuple[str, ...] = ("qwen2.5:3b", "qwen3:4b"),
         reply: str = "one two three four five six seven eight nine ten",
         thinking_models: tuple[str, ...] = ("qwen3:4b",),
+        vision_models: tuple[str, ...] = (),
     ) -> None:
         self.models = list(models)
         self.reply = reply
         self.thinking_models = set(thinking_models)
+        self.vision_models = set(vision_models)
         self.queued_replies: list[str] = []  # used first, one per chat request
         self.requests: list[tuple[str, str, dict[str, Any]]] = []  # (method, path, JSON body)
         self.down = False  # behave like a stopped server
@@ -70,6 +72,8 @@ class FakeOllama:
             return httpx.Response(404, json={"error": f"model '{model}' not found"})
         if path == "/api/show":
             caps = ["completion", "thinking"] if model in self.thinking_models else ["completion"]
+            if model in self.vision_models:
+                caps.append("vision")
             return httpx.Response(200, json={"capabilities": caps})
         if path == "/api/generate":
             return httpx.Response(200, json={"done": True})

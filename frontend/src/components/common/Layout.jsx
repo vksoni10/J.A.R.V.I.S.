@@ -3,6 +3,7 @@ import { btnSecondary } from "../../styles/classes.js";
 import DisplaySettings from "./DisplaySettings.jsx";
 import SkipLink from "./SkipLink.jsx";
 import { Link } from "react-router-dom";
+import CapabilityBadge from "./CapabilityBadge.jsx";
 
 /** The page frame: skip link, header with account and display controls, then the page. */
 export default function Layout({ children }) {
@@ -28,6 +29,7 @@ export default function Layout({ children }) {
           {user && <Link to="/settings" className={btnSecondary}>Settings</Link>}
         </nav>
         <div className="flex items-center gap-3">
+          {user && <CapabilityBadge />}
           <DisplaySettings />
           {user && (
             <>

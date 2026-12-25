@@ -55,6 +55,7 @@ class OllamaClient:
             timeout=httpx.Timeout(connect=connect_timeout, read=read_timeout, write=30.0, pool=5.0),
         )
         self._thinking_support: dict[str, bool] = {}
+        self._capabilities: dict[str, frozenset[str]] = {}
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -152,9 +153,24 @@ class OllamaClient:
             data = await self._request("POST", "/api/show", body={"model": model}, model=model)
         except JarvisError:
             return False
-        supported = "thinking" in (data.get("capabilities") or [])
+        capabilities = frozenset(str(item) for item in (data.get("capabilities") or []))
+        self._capabilities[model] = capabilities
+        supported = "thinking" in capabilities
         self._thinking_support[model] = supported
         return supported
+
+    async def capabilities(self, model: str) -> frozenset[str]:
+        """Return Ollama's advertised installed-model capabilities, cached per model."""
+        if model not in self._capabilities:
+            try:
+                data = await self._request("POST", "/api/show", body={"model": model}, model=model)
+            except JarvisError:
+                return frozenset()
+            self._capabilities[model] = frozenset(
+                str(item) for item in (data.get("capabilities") or [])
+            )
+            self._thinking_support[model] = "thinking" in self._capabilities[model]
+        return self._capabilities[model]
 
     # --- loading and unloading ------------------------------------------------------------
 

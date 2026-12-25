@@ -144,6 +144,21 @@ export function createApi({
     throw new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The note import failed.");
   }
 
+  async function askImage(image, question) {
+    const headers = { Accept: "application/json" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const form = new FormData();
+    form.append("image", image, image.name);
+    form.append("question", question);
+    let response;
+    try { response = await fetchImpl("/api/vision/ask", { method: "POST", headers, body: form }); }
+    catch { throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?"); }
+    const data = await response.json().catch(() => null);
+    if (response.ok) return data;
+    throw new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "Image analysis failed.");
+  }
+
   const id = encodeURIComponent;
   return {
     request,
@@ -196,6 +211,12 @@ export function createApi({
     exportFeedback: () => request("/api/feedback/export"),
     messageTrace: (messageId) => request(`/api/messages/${id(messageId)}/trace`),
     systemOverview: () => request("/api/system/overview"),
+    capabilities: () => request("/api/system/capabilities"),
+    askImage,
+    listSuggestions: () => request("/api/suggestions"),
+    getSuggestionSettings: () => request("/api/suggestions/settings"),
+    setSuggestionSettings: (body) => request("/api/suggestions/settings", { method: "PUT", body }),
+    updateSuggestion: (suggestionId, status) => request(`/api/suggestions/${id(suggestionId)}?status=${encodeURIComponent(status)}`, { method: "PATCH" }),
     systemLogs: ({ limit = 100, level = "ALL" } = {}) =>
       request("/api/system/logs", { query: { limit, level } }),
     resourceStatus: () => request("/api/system/resources"),

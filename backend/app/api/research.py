@@ -70,6 +70,13 @@ async def research(
         f"[{index}] [{item['title']}]({item['url']})" for index, item in enumerate(sources, start=1)
     )
     await asyncio.to_thread(path.write_text, content, encoding="utf-8")
+    await request.app.state.suggestions.emit(
+        context.user.id,
+        "report_finished",
+        f"report:{path.name}",
+        "Research report ready",
+        f"Your local report for '{body.query}' is ready to review.",
+    )
     return ResearchResponse(
         report=report,
         sources=[{key: item[key] for key in ("title", "url")} for item in sources],

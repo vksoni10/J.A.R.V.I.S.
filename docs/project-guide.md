@@ -278,6 +278,50 @@ Knowledge needed for this step: FastAPI authentication and role permissions, SQL
 user-scoped traces, psutil host metrics, bounded/redacted log reading, React polling and cleanup,
 SVG chart geometry, CSS conic gradients, and reduced-motion preferences.
 
+### Step 28: local vision, offline status and proactive suggestions
+
+The authenticated `/api/vision/ask` endpoint accepts bounded PNG, JPEG, WEBP and GIF uploads,
+checks dimensions, re-encodes them to strip EXIF metadata, and sends the image to the configured
+Ollama model only when Ollama advertises the `vision` capability. Image contents are treated as
+untrusted prompt input. If the installed model has no vision capability, local Tesseract OCR is
+used for text extraction when available; otherwise the API returns the exact local `ollama pull`
+command for the configured model. Vision is disabled by default (`ENABLE_VISION=false`), uses the
+existing RAM preflight and configured idle unload timeout, and never uploads image data to a
+third-party service. The configured default is `gemma3:4b`; capability is checked against the local
+Ollama `/api/show` response.
+
+`/api/system/capabilities` reports Ollama, chat-model, vision-model and OCR availability. If
+`ENABLE_INTERNET=true`, it makes a cached 1.5-second reachability probe against `ollama.com` and
+`pypi.org`; only HEAD requests are sent and no user data is included. With internet disabled the
+probe is skipped. The app header displays online/offline and vision readiness.
+
+Suggestions are stored in SQLite, scoped to the signed-in user and deduplicated. Triggers are due
+or overdue tasks (evaluated on inbox refresh), daily task summary, completed local research report,
+and completed watched-folder indexing. `ENABLE_PROACTIVE_SUGGESTIONS`, per-user inbox switch and
+type list apply before creation. `MAX_SUGGESTIONS_PER_DAY` and `SUGGESTION_QUIET_HOURS` bound
+delivery. Items have `new`, `seen`, `dismissed` or `acted` states; the UI records user action and
+never executes a suggestion automatically. Migration `0011` creates the suggestion table.
+
+Knowledge needed: Ollama multimodal payloads and model capability metadata, Pillow validation and
+metadata removal, Tesseract OCR, FastAPI multipart uploads, resource preflight, SQLAlchemy and
+Alembic, UTC quiet-hour checks, cached HTTP probes, and React polling/forms.
+
+From the repository root, install the optional free local model, migrate, and run the checks:
+
+```powershell
+ollama pull gemma3:4b
+..\.venv\Scripts\python.exe scripts\migrate.py
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
+..\.venv\Scripts\python.exe -m ruff check app tests
+..\.venv\Scripts\python.exe -m ruff format --check app tests
+..\.venv\Scripts\python.exe -m mypy app
+cd ..\frontend
+npm run lint
+npm test
+npm run build
+```
+
 ### Step 18: document library
 
 The authenticated React application includes a protected `/documents` screen. It uploads the four

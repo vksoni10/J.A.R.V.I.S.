@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -133,6 +134,12 @@ class Settings(BaseSettings):
     def _check_quiet_hours(cls, value: str) -> str:
         if value and not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", value):
             raise ValueError("use HH:MM-HH:MM, for example 22:00-08:00, or leave empty")
+        if value:
+            try:
+                time.fromisoformat(value[:5])
+                time.fromisoformat(value[6:])
+            except ValueError as exc:
+                raise ValueError("quiet hours must contain valid 24-hour times") from exc
         return value
 
     @model_validator(mode="after")

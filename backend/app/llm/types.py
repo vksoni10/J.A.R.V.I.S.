@@ -10,9 +10,13 @@ from typing import Any
 class ChatMessage:
     role: str  # "system", "user", "assistant" or "tool"
     content: str
+    images: tuple[str, ...] = ()  # Base64 image data for Ollama's multimodal chat API.
 
-    def to_payload(self) -> dict[str, str]:
-        return {"role": self.role, "content": self.content}
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {"role": self.role, "content": self.content}
+        if self.images:
+            payload["images"] = list(self.images)
+        return payload
 
 
 @dataclass(frozen=True)

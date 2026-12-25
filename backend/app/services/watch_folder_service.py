@@ -23,6 +23,7 @@ from app.rag.document_parser import SUPPORTED_TYPES
 from app.services.document_service import DocumentService
 from app.services.knowledge_graph import KnowledgeGraphService
 from app.services.notification_service import notify
+from app.services.suggestion_service import SuggestionService
 
 logger = logging.getLogger(__name__)
 MAX_RETRIES = 3
@@ -61,11 +62,13 @@ class WatchFolderService:
         settings: Settings,
         documents: DocumentService,
         graph: KnowledgeGraphService,
+        suggestions: SuggestionService | None = None,
     ) -> None:
         self.db = db
         self.settings = settings
         self.documents = documents
         self.graph = graph
+        self.suggestions = suggestions
         self.observer = Observer()
         self.queue: asyncio.Queue[tuple[int, int, Path]] = asyncio.Queue(MAX_QUEUE_SIZE)
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -376,6 +379,14 @@ class WatchFolderService:
                 row.attempts, row.last_error, row.updated_at = 0, None, utcnow()
             await session.commit()
         await asyncio.to_thread(notify, "JARVIS knowledge updated", f"Indexed {path.name}.")
+        if self.suggestions is not None:
+            await self.suggestions.emit(
+                user_id,
+                "indexing_finished",
+                f"indexed:{document.id}",
+                "Document indexed",
+                f"JARVIS indexed {path.name} locally.",
+            )
 
     async def _wait_until_stable(self, path: Path) -> bool:
         previous: tuple[int, int] | None = None

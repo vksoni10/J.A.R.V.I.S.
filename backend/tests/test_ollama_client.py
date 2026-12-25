@@ -102,6 +102,15 @@ async def test_thinking_support_is_looked_up_once_per_model() -> None:
     assert len(shows) == 1
 
 
+async def test_vision_capabilities_and_image_payload_are_supported() -> None:
+    fake = FakeOllama(models=("gemma3:4b",), vision_models=("gemma3:4b",))
+    client = make_client(fake)
+    assert "vision" in await client.capabilities("gemma3:4b")
+    await client.chat("gemma3:4b", [ChatMessage("user", "What is shown?", ("aGVsbG8=",))])
+    (body,) = fake.chat_requests()
+    assert body["messages"][0]["images"] == ["aGVsbG8="]
+
+
 async def test_unknown_model_gives_a_helpful_error() -> None:
     with pytest.raises(ModelNotFoundError) as info:
         await make_client(FakeOllama()).chat("llama9:70b", HELLO)

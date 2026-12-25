@@ -3,6 +3,7 @@ import { ActivityList, Gauge, Panel, Status, formatBytes } from "../components/c
 import { useAuth } from "../context/AuthContext.jsx";
 import { useSystemOverview } from "../hooks/useSystemOverview.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
+import SuggestionInbox from "../components/common/SuggestionInbox.jsx";
 
 export default function DashboardPage() {
   usePageTitle("Dashboard");
@@ -22,6 +23,7 @@ export default function DashboardPage() {
         <Panel title="Storage"><Gauge label="Disk used" value={metrics?.disk_percent} detail={metrics ? `${formatBytes(metrics.disk_used_bytes)} / ${formatBytes(metrics.disk_total_bytes)}` : "Reading system state"} /></Panel>
       </div> : <p className="rounded-lg border border-hud-secondary p-4 text-sm text-hud-muted">Host resource gauges are available to the local administrator. Your personal assistant activity remains visible below.</p>}
       {data?.resource_warning && <p className="rounded-lg border border-yellow-400 px-4 py-3 text-sm text-yellow-200" role="status">System memory is above the configured {data.resource_warning_threshold_percent}% warning threshold. Heavy model loads may be refused.</p>}
+      <SuggestionInbox />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Panel title="Service status">
           {!data ? <p className="text-sm text-hud-muted">Reading live services…</p> : data.health ? <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt>Database</dt><dd><Status value={data.health.database} /></dd></div><div className="flex justify-between gap-3"><dt>Local model service</dt><dd><Status value={data.health.model_service} /></dd></div><div className="flex justify-between gap-3"><dt>Selected model</dt><dd className="font-mono text-hud-accent">{data.health.model}</dd></div><div className="flex justify-between gap-3"><dt>Model installed</dt><dd>{data.health.model_installed ? "Yes" : "No"}</dd></div></dl> : <p className="text-sm text-hud-muted">System service details are limited to the local administrator.</p>}

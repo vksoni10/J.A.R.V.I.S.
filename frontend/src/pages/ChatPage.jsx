@@ -11,6 +11,7 @@ import { useChat } from "../hooks/useChat.js";
 import ResourceWarning from "../components/common/ResourceWarning.jsx";
 import { formatStats } from "../utils/format.js";
 import VoiceControls from "../components/Chat/VoiceControls.jsx";
+import ImageQuestion from "../components/Chat/ImageQuestion.jsx";
 
 const CONNECTION_HINTS = {
   connecting: "Connecting to JARVIS…",
@@ -108,6 +109,7 @@ export default function ChatPage() {
           onRate={(messageId, rating) => chat.api.rateMessage(messageId, { rating })}
         />
         <div className="border-t border-hud-secondary">
+          <ImageQuestion api={chat.api} />
           <ChatInput
             onSend={chat.send}
             onStop={chat.stop}

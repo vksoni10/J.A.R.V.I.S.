@@ -85,6 +85,7 @@ class ModelInfo:
 class RunningModel:
     name: str
     size_bytes: int = 0
+    size_vram_bytes: int = 0
     expires_at: str | None = None
 
 

@@ -140,6 +140,7 @@ class OllamaClient:
             RunningModel(
                 name=str(item.get("name") or item.get("model")),
                 size_bytes=int(item.get("size") or 0),
+                size_vram_bytes=int(item.get("size_vram") or 0),
                 expires_at=item.get("expires_at"),
             )
             for item in data.get("models", [])

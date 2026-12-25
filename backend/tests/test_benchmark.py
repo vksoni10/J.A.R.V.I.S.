@@ -25,6 +25,9 @@ def sample() -> ModelBenchmark:
             RunResult("b", 300.0, 1200.0, 80.0, 60),
             RunResult("c", 200.0, 1000.0, 75.0, 55),
         ],
+        model_size_bytes=3_000_000_000,
+        loaded_ram_bytes=900_000_000,
+        loaded_vram_bytes=2_100_000_000,
         json_valid=8,
         intent_correct=7,
         intent_total=8,
@@ -42,7 +45,7 @@ def test_markdown_table_has_one_row_per_model() -> None:
     failed = ModelBenchmark(model="broken:1b", error="model not installed")
     table = render_markdown([sample(), failed]).splitlines()
     assert table[0].startswith("| Model |")
-    assert table[2] == "| qwen2.5:3b | 1.5 | 200 | 75.0 | 8/8 | 7/8 |"
+    assert table[2] == ("| qwen2.5:3b | 3.00 | 0.90 | 2.10 | 1.5 | 200 | 75.0 | 8/8 | 7/8 |")
     assert "failed: model not installed" in table[3]
 
 
@@ -63,11 +66,17 @@ async def test_a_full_benchmark_run_against_a_fake_server() -> None:
     answers[7] = "this is not json"  # one invalid answer
     # warm-up + 3 chat prompts x 1 run, then the structured cases
     fake.queued_replies = ["hi", "a b", "c d", "e f", *answers]
+    fake.loaded_models = [{"name": "qwen2.5:3b", "size": 3_000_000_000, "size_vram": 2_100_000_000}]
     messages: list[str] = []
     result = await benchmark_model(client, "qwen2.5:3b", runs=1, progress=messages.append)
     assert result.error is None
     assert len(result.runs) == 3 and result.load_ms == 200.0
     assert (result.json_valid, result.intent_correct, result.intent_total) == (7, 6, 8)
+    assert (result.model_size_bytes, result.loaded_ram_bytes, result.loaded_vram_bytes) == (
+        2_000_000_000,
+        900_000_000,
+        2_100_000_000,
+    )
     assert messages and "warming up" in messages[0]
 
 

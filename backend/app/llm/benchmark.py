@@ -54,6 +54,9 @@ class RunResult:
 class ModelBenchmark:
     model: str
     load_ms: float = 0.0
+    model_size_bytes: int = 0
+    loaded_ram_bytes: int = 0
+    loaded_vram_bytes: int = 0
     runs: list[RunResult] = field(default_factory=list)
     json_valid: int = 0
     intent_correct: int = 0
@@ -86,6 +89,13 @@ async def benchmark_model(
         say(f"{model}: loading and warming up")
         warm = await client.chat(model, [system, ChatMessage("user", "Say hi.")])
         result.load_ms = warm.stats.load_ms
+        model_info = next((item for item in await client.list_models() if item.name == model), None)
+        running = next((item for item in await client.running_models() if item.name == model), None)
+        if model_info is not None:
+            result.model_size_bytes = model_info.size_bytes
+        if running is not None:
+            result.loaded_vram_bytes = running.size_vram_bytes
+            result.loaded_ram_bytes = max(0, running.size_bytes - running.size_vram_bytes)
 
         for name, prompt, limit in CHAT_PROMPTS:
             for run in range(runs):
@@ -131,8 +141,8 @@ async def benchmark_model(
 def render_markdown(benchmarks: list[ModelBenchmark]) -> str:
     """A table you can paste into docs/benchmarks.md."""
     lines = [
-        "| Model | Load (s) | First token (ms, median) | Tokens/s (median) | Valid JSON | Intent correct |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Model | Disk (GB) | RAM allocation (GB) | VRAM allocation (GB) | Load (s) | First token (ms, median) | Tokens/s (median) | Valid JSON | Intent correct |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for b in benchmarks:
         if b.error:
@@ -141,7 +151,9 @@ def render_markdown(benchmarks: list[ModelBenchmark]) -> str:
         first = b.median_first_token_ms
         speed = b.median_tokens_per_second
         lines.append(
-            f"| {b.model} | {b.load_ms / 1000:.1f} | "
+            f"| {b.model} | {b.model_size_bytes / 1_000_000_000:.2f} | "
+            f"{b.loaded_ram_bytes / 1_000_000_000:.2f} | {b.loaded_vram_bytes / 1_000_000_000:.2f} | "
+            f"{b.load_ms / 1000:.1f} | "
             f"{'n/a' if first is None else f'{first:.0f}'} | "
             f"{'n/a' if speed is None else f'{speed:.1f}'} | "
             f"{b.json_valid}/{b.intent_total} | {b.intent_correct}/{b.intent_total} |"

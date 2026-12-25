@@ -21,6 +21,7 @@ class FakeOllama:
         self.thinking_models = set(thinking_models)
         self.vision_models = set(vision_models)
         self.queued_replies: list[str] = []  # used first, one per chat request
+        self.loaded_models: list[dict[str, Any]] = []
         self.requests: list[tuple[str, str, dict[str, Any]]] = []  # (method, path, JSON body)
         self.down = False  # behave like a stopped server
         self.slow = False  # behave like a server that never answers
@@ -65,7 +66,7 @@ class FakeOllama:
                 },
             )
         if path == "/api/ps":
-            return httpx.Response(200, json={"models": []})
+            return httpx.Response(200, json={"models": self.loaded_models})
 
         model = body.get("model", "")
         if model not in self.models:

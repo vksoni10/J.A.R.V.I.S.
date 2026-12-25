@@ -23,7 +23,8 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
   hybrid retrieval; Step 18 adds the browser library; Step 19 adds user-approved memories.
 - Step 29 is committed and tagged: reviewed local MCP plugins and full account data export/deletion
   with a verification report. Step 30 is committed and tagged for accessibility; Step 31 is the
-  security hardening audit recorded in `docs/security-hardening.md`.
+  security hardening audit recorded in `docs/security-hardening.md`. Step 32 records local
+  evaluations and model benchmarks in `docs/benchmarks.md`.
 
 ## Knowledge stack
 
@@ -425,7 +426,7 @@ evidence and accepted limits are in [security-hardening.md](security-hardening.m
 Knowledge needed: prompt injection boundaries, FastAPI dependency and account scoping, DNS/IP
 validation, redirect handling, path canonicalization and symlink checks, exact-action hashes, plugin
 manifest checksums, export manifests, SHA-256 integrity, secret redaction, and the distinction
-the validated restore process and its local index rebuild.
+between source-data export and validated restore with local index rebuilds.
 
 Research requests connect to a pinned public IP that passed DNS validation while HTTPS continues to
 verify the original hostname. Each redirect gets checked and pinned again. This uses the httpcore
@@ -441,6 +442,34 @@ archive manifest and checksums before writing data, keeps the destination accoun
 permissions, remaps record IDs, and rebuilds document and memory indexes with local services. It
 rejects non-empty accounts. Watched-folder paths and pending action approvals are intentionally
 excluded because paths are machine-specific and approvals must never be replayed from a backup.
+
+### Step 32: evaluation and benchmarks
+
+Repeatable local scripts now cover hybrid routing, model speed and structured intent output, tool
+selection, document retrieval, memory retrieval, graph extraction and vision. The capability script
+uses synthetic retrieval data, validates proposed tools without running them, and creates synthetic
+image inputs. The benchmark records disk size, model load time, median first token, token throughput,
+and Ollama's host RAM/VRAM allocation after warm-up.
+
+On the recorded 16 GB / RTX 3050 Ti 4 GB machine, `qwen2.5:3b` stays the configured default because
+it measured 79.6 tokens/s, a 50 ms median first token, no host model allocation, and 100% on the
+small tool-selection and graph-relation checks. `qwen3:4b` earned 95% on held-out routing, compared
+with 82% for Qwen 2.5, but took 1,292 ms per model call and used 1.20 GB host RAM. Gemma 3 4B
+remains configured for vision and answered all four generated color-image checks correctly. These
+feature sets are small and do not support broad quality claims; [benchmarks.md](benchmarks.md) has
+the exact results and limitations.
+
+Knowledge needed: evaluation-set separation, accuracy and recall, mean reciprocal rank, latency,
+local model allocation, synthetic evaluation fixtures, and tradeoffs between answer quality, speed,
+and available RAM/VRAM.
+
+From the repository root, reproduce the local measurements with Ollama running:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\benchmark_llm.py --models qwen2.5:3b qwen3:4b gemma3:4b --runs 2
+.\.venv\Scripts\python.exe scripts\eval_routing.py --models qwen2.5:3b qwen3:4b gemma3:4b --mode hybrid
+.\.venv\Scripts\python.exe scripts\eval_capabilities.py --models qwen2.5:3b qwen3:4b gemma3:4b
+```
 
 ### Step 18: document library
 

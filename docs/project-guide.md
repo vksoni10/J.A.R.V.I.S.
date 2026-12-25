@@ -13,25 +13,16 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 
 ## Current build position
 
-- Completed through Step 15 (Git tag `step-15`): local voice sessions with browser controls.
-- Steps 16–24 are committed and tagged on `v1`. Step 25 adds per-user personas that select a
-  style prompt, installed Ollama model, and optional installed Piper voice and speed. Chat answers
-  retain persona and execution trace metadata; users can inspect route, agents, tools, timings,
-  document chunk references, and memory count. Users can rate answers, view private feedback
-  analytics, and download up to 5,000 rated prompt/answer pairs as JSON. Step 25 is implemented and
-  committed on `v1`. Step 26 adds locally generated Markdown/PDF exports with scope and date filters,
-  Markdown vault import through the existing guarded document index, date-filtered unified search
-  over chat, documents, tasks, memories, saved research reports, and decisions, and a user-consented
-  decision log. Step 26 is implemented and awaits the user's commit. The local API accepts private PDF,
-  DOCX, TXT and Markdown
-  files, extracts text and page numbers, splits heading-aware chunks, embeds them locally, and
-  stores vectors in a per-user Chroma namespace. Deletion removes the indexed chunks, source file
-  and SQLite row. Step 17 adds hybrid retrieval and document answers. Step 18 adds the protected
-  browser document library for upload, status and deletion. Step 19 adds explicit, user-owned local
-  memories with chat save/recall and a management screen.
-- Later steps must wait for their stated prerequisites. In particular, plugins follow MCP and
-  mature security; vision follows resource guarding; full data portability follows completion of
-  the data stores.
+- Steps 1–28 are committed and tagged on `v1`.
+- Step 25 adds user personas, feedback analytics and trace inspection. Step 26 adds Markdown/PDF
+  exports, note import, unified search and consented decisions. Step 27 adds watched folders and a
+  document-grounded knowledge graph. Step 28 adds on-demand local vision, connectivity status and
+  bounded rule-based suggestions.
+- The local document API accepts PDF, DOCX, TXT and Markdown, extracts text and page numbers,
+  embeds heading-aware chunks locally and stores them in per-user Chroma namespaces. Step 17 adds
+  hybrid retrieval; Step 18 adds the browser library; Step 19 adds user-approved memories.
+- Step 29 is in progress: reviewed local MCP plugins and full account data export/deletion with a
+  verification report. Step 30 is the accessibility audit; Step 31 is security hardening.
 
 ## Knowledge stack
 
@@ -315,6 +306,70 @@ cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 ..\.venv\Scripts\python.exe -m ruff check app tests
 ..\.venv\Scripts\python.exe -m ruff format --check app tests
+..\.venv\Scripts\python.exe -m mypy app
+cd ..\frontend
+npm run lint
+npm test
+npm run build
+```
+
+### Step 29: plugin system and data portability
+
+Plugins are discovered only under `backend/plugins/<name>/manifest.json` and stay disabled unless
+`ENABLE_PLUGINS=true` is set. Each manifest declares a local command, an entry file and its SHA-256,
+tool names, requested JARVIS permissions, and a minimum app version. The admin reviews the exact
+manifest and permission set; JARVIS stores both the entry checksum and manifest hash, so changing
+either forces a new review. Each invocation starts a separate stdio MCP process, checks that its
+runtime tools match the manifest, applies the user role and granted permission checks, and requires
+the normal one-time exact-action approval. Calls are namespaced and audited. Plugin output is
+untrusted and bounded. This is JARVIS permission mediation, not an operating-system sandbox; plugins
+run as the current Windows user and must be trusted.
+
+The authenticated Data & Privacy screen requires password re-entry to download a ZIP or delete an
+account. The ZIP contains user-scoped table JSON, original indexed documents, saved research files,
+and a manifest with SHA-256 checksums. It excludes password hashes, session-token hashes and raw
+Chroma files; `reindex-instructions.json` explains how to rebuild vectors from exported sources.
+Deletion removes the user's SQLite rows (including traces, feedback, graph and watch metadata),
+Chroma entries, indexed files and saved research folder, then returns counts for remaining rows,
+files and vectors. By default, one anonymous `account_deleted` audit record remains; the user can
+request its removal too. Backups outside JARVIS are outside this deletion operation. The ZIP is
+currently unencrypted and is generated in memory for the authenticated download.
+
+Knowledge needed: Pydantic manifest validation, SHA-256 checksums, stdio MCP lifecycle, process
+environment and trust boundaries, per-tool authorization and action-bound approvals, SQLAlchemy
+foreign-key cascades, Chroma account filters, safe path cleanup, ZIP/JSON packaging, and React
+re-authentication and confirmation flows.
+
+To enable reviewed plugins, add `ENABLE_PLUGINS=true` to `backend/.env`, restart the backend, and
+install a trusted manifest under the ignored local `backend/plugins` directory. The plugin manager
+supports listing, permission review, enable/disable, tool discovery and approval-gated execution.
+The minimum manifest shape is:
+
+```json
+{
+  "name": "local_demo",
+  "version": "1.0.0",
+  "description": "A short plugin description",
+  "tools": [{"name": "read_demo", "description": "Read local demo data", "permission": "read_documents"}],
+  "requested_permissions": ["read_documents"],
+  "command": ["python", "server.py"],
+  "entry": "server.py",
+  "checksum": "lowercase SHA-256 of server.py",
+  "min_app_version": "0.1.0"
+}
+```
+
+Calculate the entry checksum from the repository root with
+`(Get-FileHash backend\plugins\local_demo\server.py -Algorithm SHA256).Hash.ToLower()`. Do not
+install untrusted plugin code: the separate process is not an OS sandbox.
+Run the migration and checks from the repository root:
+
+```powershell
+..\.venv\Scripts\python.exe scripts\migrate.py
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
+..\.venv\Scripts\ruff.exe check app tests
+..\.venv\Scripts\ruff.exe format --check app tests
 ..\.venv\Scripts\python.exe -m mypy app
 cd ..\frontend
 npm run lint

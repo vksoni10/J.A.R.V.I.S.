@@ -24,6 +24,7 @@ from app.api import (
     auth,
     automation,
     chat,
+    data_portability,
     documents,
     feedback,
     graph,
@@ -31,6 +32,7 @@ from app.api import (
     memory,
     models,
     personas,
+    plugins,
     research,
     step28,
     system,
@@ -50,8 +52,10 @@ from app.monitoring.resource_guard import ResourceGuard
 from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
+from app.services.data_portability_service import DataPortabilityService
 from app.services.document_service import DocumentService
 from app.services.knowledge_graph import KnowledgeGraphService
+from app.services.plugin_service import PluginService
 from app.services.scheduler_service import ReminderScheduler
 from app.services.suggestion_service import SuggestionService
 from app.services.task_service import TaskService
@@ -198,6 +202,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     watch_folder_service = WatchFolderService(
         db, settings, document_service, knowledge_graph_service, suggestion_service
     )
+    plugin_service = PluginService(db, settings)
+    data_portability_service = DataPortabilityService(
+        db, settings, document_service, knowledge_graph_service, watch_folder_service
+    )
     reminder_scheduler = ReminderScheduler(task_service)
     registry = AgentRegistry()
     supervisor = Supervisor(
@@ -255,6 +263,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.documents = document_service
     app.state.knowledge_graph = knowledge_graph_service
     app.state.watch_folders = watch_folder_service
+    app.state.plugins = plugin_service
+    app.state.data_portability = data_portability_service
     app.state.chat = ChatService(
         db, model_manager, settings, orchestrator, app.state.documents, task_service
     )
@@ -284,6 +294,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(models.router)
     app.include_router(approvals.router)
+    app.include_router(data_portability.router)
+    app.include_router(plugins.router)
     app.include_router(agents.router)
     app.include_router(automation.router)
     app.include_router(chat.router)

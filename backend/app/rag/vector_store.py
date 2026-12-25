@@ -48,6 +48,21 @@ class DocumentVectorStore:
         with self._lock:
             self._memory_collection.delete(where={"user_id": str(user_id)})
 
+    def delete_user_data(self, *, user_id: int) -> None:
+        """Remove all Chroma entries for one account from both local collections."""
+        with self._lock:
+            self._collection.delete(where={"user_id": str(user_id)})
+            self._memory_collection.delete(where={"user_id": str(user_id)})
+
+    def count_user_data(self, *, user_id: int) -> int:
+        """Count remaining account-owned entries without reading their text or embeddings."""
+        with self._lock:
+            docs = self._collection.get(where={"user_id": str(user_id)}, include=["metadatas"])
+            memories = self._memory_collection.get(
+                where={"user_id": str(user_id)}, include=["metadatas"]
+            )
+        return len(docs.get("ids") or []) + len(memories.get("ids") or [])
+
     def search_memories(
         self, *, user_id: int, embedding: list[float], limit: int = 5
     ) -> list[dict[str, Any]]:

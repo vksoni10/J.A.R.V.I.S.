@@ -26,6 +26,8 @@ export default function Layout({ children }) {
           {user && <Link to="/feedback" className={btnSecondary}>Feedback</Link>}
             {user && <Link to="/knowledge" className={btnSecondary}>Knowledge</Link>}
             {user && <Link to="/graph" className={btnSecondary}>Graph</Link>}
+          {user && <Link to="/plugins" className={btnSecondary}>Plugins</Link>}
+          {user && <Link to="/data" className={btnSecondary}>Data &amp; privacy</Link>}
           {user && <Link to="/settings" className={btnSecondary}>Settings</Link>}
         </nav>
         <div className="flex items-center gap-3">

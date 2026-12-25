@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import Layout from "./components/common/Layout.jsx";
 import ProtectedRoute from "./components/common/ProtectedRoute.jsx";
@@ -16,10 +17,13 @@ import LogsPage from "./pages/LogsPage.jsx";
 import FeedbackPage from "./pages/FeedbackPage.jsx";
 import KnowledgePage from "./pages/KnowledgePage.jsx";
 import GraphPage from "./pages/GraphPage.jsx";
+const PluginsPage = lazy(() => import("./pages/PluginsPage.jsx"));
+const DataPrivacyPage = lazy(() => import("./pages/DataPrivacyPage.jsx"));
 
 export default function App() {
   return (
     <Layout>
+      <Suspense fallback={<p role="status" className="p-6 text-hud-muted">Loading page…</p>}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
@@ -30,6 +34,8 @@ export default function App() {
         <Route path="/feedback" element={<ProtectedRoute><FeedbackPage /></ProtectedRoute>} />
         <Route path="/knowledge" element={<ProtectedRoute><KnowledgePage /></ProtectedRoute>} />
         <Route path="/graph" element={<ProtectedRoute><GraphPage /></ProtectedRoute>} />
+        <Route path="/plugins" element={<ProtectedRoute><PluginsPage /></ProtectedRoute>} />
+        <Route path="/data" element={<ProtectedRoute><DataPrivacyPage /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
         <Route path="/memory" element={<ProtectedRoute><MemoryPage /></ProtectedRoute>} />
         <Route path="/research" element={<ProtectedRoute><ResearchPage /></ProtectedRoute>} />
@@ -37,6 +43,7 @@ export default function App() {
         <Route path="/automation" element={<ProtectedRoute><AutomationPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
     </Layout>
   );
 }

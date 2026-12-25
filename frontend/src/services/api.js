@@ -127,6 +127,20 @@ export function createApi({
     return response.blob();
   }
 
+  async function exportFullData(password) {
+    const headers = { Accept: "application/zip", "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let response;
+    try { response = await fetchImpl("/api/data/bundle", { method: "POST", headers, body: JSON.stringify({ password }) }); }
+    catch { throw new ApiError(0, "network_error", "Cannot reach the JARVIS server. Is it running?"); }
+    if (response.ok) return response.blob();
+    const data = await response.json().catch(() => null);
+    const error = new ApiError(response.status, data?.error?.code ?? `http_${response.status}`, data?.error?.message ?? "The export failed.");
+    if (response.status === 401 && token) onUnauthorized(error);
+    throw error;
+  }
+
   async function importNotes(files) {
     const headers = {};
     const token = getToken();
@@ -187,6 +201,12 @@ export function createApi({
     searchMessages: (q, limit = 20) => request("/api/search/messages", { query: { q, limit } }),
     searchAll: ({ q, startDate, endDate, limit = 30 }) => request("/api/search", { query: { q, start_date: startDate, end_date: endDate, limit } }),
     exportData,
+    exportFullData,
+    deleteAccountData: (body) => request("/api/data", { method: "DELETE", body }),
+    listPlugins: () => request("/api/plugins"),
+    reviewPlugin: (name, body) => request(`/api/plugins/${id(name)}/review`, { method: "PUT", body }),
+    pluginTools: (name) => request(`/api/plugins/${id(name)}/tools`),
+    executePlugin: (name, tool, body) => request(`/api/plugins/${id(name)}/tools/${id(tool)}/execute`, { method: "POST", body }),
     importNotes,
     listDecisions: () => request("/api/decisions"),
     createDecision: (body) => request("/api/decisions", { method: "POST", body }),

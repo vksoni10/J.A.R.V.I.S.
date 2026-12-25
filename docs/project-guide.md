@@ -226,6 +226,12 @@ synthesize a cited report. Reports are saved under the configured local export d
 by user. Search/fetch failures return a clear service error when offline; `ENABLE_INTERNET=false`
 disables the endpoint. Web content is treated as untrusted data in the synthesis prompt.
 
+The authenticated `GET /api/research/news` route reads two configured public RSS feeds and caches
+the merged entries for five minutes. RSS and Atom XML parsing is bounded to 1 MB per feed and 30
+entries per source. Feed requests pin validated public DNS addresses and revalidate every redirect;
+article links are checked before they are shown. The Research page displays each story's source,
+publication date, summary and link. No additional package or hosted service is required.
+
 ### Step 21: local MCP tool bridge
 
 The existing allowlisted tool registry is exposed through the MCP Python SDK over an in-process

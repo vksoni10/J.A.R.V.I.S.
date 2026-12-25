@@ -27,6 +27,7 @@ export function createFakeApi(overrides = {}) {
     listConversations: vi.fn(async () => []),
     listMessages: vi.fn(async () => []),
     searchAll: vi.fn(async () => ({ results: [] })),
+    latestNews: vi.fn(async () => []),
     exportData: vi.fn(async () => new Blob(["# export"])),
     exportFullData: vi.fn(async () => new Blob()),
     restoreFullData: vi.fn(async () => ({ restored: true, documents: 0, memories: 0, records: 0 })),

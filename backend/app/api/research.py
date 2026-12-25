@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.dependencies import CurrentAuth, ModelManagerDep
 from app.exceptions import ServiceUnavailableError
+from app.internet.news import latest_news
 from app.internet.research import fetch_page, search_web
 from app.llm.types import ChatMessage, ChatOptions
 
@@ -22,6 +23,13 @@ class ResearchResponse(BaseModel):
     report: str
     sources: list[dict[str, str]]
     saved_to: str
+
+
+@router.get("/news")
+async def news(context: CurrentAuth, request: Request) -> list[dict[str, str]]:
+    if not request.app.state.settings.enable_internet:
+        raise ServiceUnavailableError("Internet research is disabled in local settings.")
+    return await latest_news()
 
 
 @router.post("", response_model=ResearchResponse)

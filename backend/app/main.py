@@ -26,6 +26,7 @@ from app.api import (
     chat,
     documents,
     feedback,
+    graph,
     knowledge,
     memory,
     models,
@@ -34,6 +35,7 @@ from app.api import (
     system,
     tasks,
     voice,
+    watch_folders,
 )
 from app.api.ws import ConnectionManager
 from app.config import BACKEND_DIR, LOOPBACK_HOSTS, Settings, get_settings, runtime_directories
@@ -48,8 +50,10 @@ from app.security.rate_limit import LoginThrottle
 from app.security.tickets import TicketStore
 from app.services.chat_service import ChatService
 from app.services.document_service import DocumentService
+from app.services.knowledge_graph import KnowledgeGraphService
 from app.services.scheduler_service import ReminderScheduler
 from app.services.task_service import TaskService
+from app.services.watch_folder_service import WatchFolderService
 from app.tools.filesystem import build_tool_registry
 from app.tools.mcp_bridge import MCPToolBridge
 from app.voice import VoiceService
@@ -186,6 +190,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     tools = build_tool_registry(settings)
     mcp_tools = MCPToolBridge(tools)
     task_service = TaskService(db)
+    document_service = DocumentService(db, settings)
+    knowledge_graph_service = KnowledgeGraphService(db, settings, model_manager, document_service)
+    watch_folder_service = WatchFolderService(
+        db, settings, document_service, knowledge_graph_service
+    )
     reminder_scheduler = ReminderScheduler(task_service)
     registry = AgentRegistry()
     supervisor = Supervisor(
@@ -209,11 +218,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await _check_llm(model_manager)
         if settings.app_env != "test":
             await reminder_scheduler.start()
+        await watch_folder_service.start()
         async with AsyncExitStack() as stack:
             if settings.enable_agent_checkpoints and settings.app_env != "test":
                 await _open_checkpoints(stack, settings, orchestrator)
             yield
         await llm_client.aclose()
+        await watch_folder_service.stop()
         reminder_scheduler.stop()
         await db.dispose()
         logger.info("%s backend stopped", settings.app_name)
@@ -237,7 +248,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.tasks = task_service
     app.state.orchestrator = orchestrator
     app.state.voice = VoiceService(settings)
-    app.state.documents = DocumentService(db, settings)
+    app.state.documents = document_service
+    app.state.knowledge_graph = knowledge_graph_service
+    app.state.watch_folders = watch_folder_service
     app.state.chat = ChatService(
         db, model_manager, settings, orchestrator, app.state.documents, task_service
     )
@@ -271,12 +284,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(chat.router)
     app.include_router(feedback.router)
     app.include_router(knowledge.router)
+    app.include_router(graph.router)
     app.include_router(personas.router)
     app.include_router(voice.router)
     app.include_router(documents.router)
     app.include_router(memory.router)
     app.include_router(research.router)
     app.include_router(tasks.router)
+    app.include_router(watch_folders.router)
     app.include_router(voice.ws_router)
     app.include_router(chat.ws_router)
     return app

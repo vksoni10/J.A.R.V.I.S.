@@ -24,6 +24,11 @@ EXPECTED_TABLES = {
     "answer_traces",
     "personas",
     "decisions",
+    "watch_folders",
+    "watched_files",
+    "graph_entities",
+    "graph_evidence",
+    "graph_relations",
     "action_approvals",
     "documents",
     "messages_fts",
@@ -43,7 +48,7 @@ def table_names(settings: Settings) -> set[str]:
 
 
 def test_head_revision_is_the_latest_migration() -> None:
-    assert head_revision() == "0009"
+    assert head_revision() == "0010"
 
 
 def test_upgrade_creates_every_table(settings: Settings) -> None:

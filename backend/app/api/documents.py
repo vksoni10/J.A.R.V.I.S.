@@ -53,4 +53,5 @@ async def delete_document(document_id: int, context: CurrentAuth, request: Reque
     if document_id < 1:
         raise InvalidInputError("Document ID must be a positive integer.")
     await _service(request).delete(context.user.id, document_id)
+    await request.app.state.knowledge_graph.remove_document(context.user.id, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -15,6 +15,7 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 import LogsPage from "./pages/LogsPage.jsx";
 import FeedbackPage from "./pages/FeedbackPage.jsx";
 import KnowledgePage from "./pages/KnowledgePage.jsx";
+import GraphPage from "./pages/GraphPage.jsx";
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/logs" element={<ProtectedRoute><LogsPage /></ProtectedRoute>} />
         <Route path="/feedback" element={<ProtectedRoute><FeedbackPage /></ProtectedRoute>} />
         <Route path="/knowledge" element={<ProtectedRoute><KnowledgePage /></ProtectedRoute>} />
+        <Route path="/graph" element={<ProtectedRoute><GraphPage /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
         <Route path="/memory" element={<ProtectedRoute><MemoryPage /></ProtectedRoute>} />
         <Route path="/research" element={<ProtectedRoute><ResearchPage /></ProtectedRoute>} />

@@ -32,3 +32,6 @@ mcp
 langchain-mcp-adapters
 apscheduler==3.11.4
 plyer==2.1.0
+watchdog
+networkx
+rapidfuzz

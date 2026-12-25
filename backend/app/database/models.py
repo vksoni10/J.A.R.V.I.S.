@@ -315,3 +315,111 @@ class Decision(Base):
     source: Mapped[str | None] = mapped_column(String(500), default=None)
     consented_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class WatchFolder(Base):
+    """An account-approved folder opted into local document indexing."""
+
+    __tablename__ = "watch_folders"
+    __table_args__ = (UniqueConstraint("user_id", "path", name="uq_watch_folders_user_id_path"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    path: Mapped[str] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class WatchedFile(Base):
+    """Persistent indexing state and bounded retry count for one watched file."""
+
+    __tablename__ = "watched_files"
+    __table_args__ = (
+        UniqueConstraint("watch_folder_id", "path", name="uq_watched_files_folder_id_path"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    watch_folder_id: Mapped[int] = mapped_column(
+        ForeignKey("watch_folders.id", ondelete="CASCADE"), index=True
+    )
+    path: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    attempts: Mapped[int] = mapped_column(default=0)
+    content_hash: Mapped[str | None] = mapped_column(String(64), default=None)
+    document_id: Mapped[int | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), default=None
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class GraphEntity(Base):
+    """A resolved, per-user entity with multiple document evidence rows."""
+
+    __tablename__ = "graph_entities"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "normalized_name", name="uq_graph_entities_user_id_normalized_name"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    normalized_name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class GraphEvidence(Base):
+    """A source chunk supporting an entity and confidence score."""
+
+    __tablename__ = "graph_evidence"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_id", "document_id", name="uq_graph_evidence_entity_id_document_id"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    entity_id: Mapped[int] = mapped_column(
+        ForeignKey("graph_entities.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    source_chunk: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float] = mapped_column(Float)
+
+
+class GraphRelation(Base):
+    """A document-grounded directed relation between two resolved entities."""
+
+    __tablename__ = "graph_relations"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id",
+            "source_id",
+            "target_id",
+            "relation",
+            name="uq_graph_relations_document_id_source_id_target_id_relation",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("graph_entities.id", ondelete="CASCADE"), index=True
+    )
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("graph_entities.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    relation: Mapped[str] = mapped_column(String(100))
+    source_chunk: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float] = mapped_column(Float)

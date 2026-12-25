@@ -21,8 +21,8 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 - The local document API accepts PDF, DOCX, TXT and Markdown, extracts text and page numbers,
   embeds heading-aware chunks locally and stores them in per-user Chroma namespaces. Step 17 adds
   hybrid retrieval; Step 18 adds the browser library; Step 19 adds user-approved memories.
-- Step 29 is in progress: reviewed local MCP plugins and full account data export/deletion with a
-  verification report. Step 30 is the accessibility audit; Step 31 is security hardening.
+- Step 29 is committed and tagged: reviewed local MCP plugins and full account data export/deletion
+  with a verification report. Step 30 is the accessibility audit; Step 31 is security hardening.
 
 ## Knowledge stack
 
@@ -366,6 +366,42 @@ Run the migration and checks from the repository root:
 
 ```powershell
 ..\.venv\Scripts\python.exe scripts\migrate.py
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
+..\.venv\Scripts\ruff.exe check app tests
+..\.venv\Scripts\ruff.exe format --check app tests
+..\.venv\Scripts\python.exe -m mypy app
+cd ..\frontend
+npm run lint
+npm test
+npm run build
+```
+
+### Step 30: accessibility audit and keyboard support
+
+The application retains a first-focus skip link, semantic banner/navigation/main landmarks, visible
+three-pixel focus outlines, named form controls, and live status regions. Display settings let each
+user select system or reduced motion, high contrast, and 100%, 115%, or 130% text; the OS reduced
+motion preference is honored when motion is set to follow the device. The new Keyboard shortcuts
+button and `?` key open a named dialog; Escape closes it and returns focus. Signed-in users can use
+Alt+Shift+D, Alt+Shift+C, and Alt+Shift+S for Dashboard, Chat, and Settings. Those shortcuts are
+ignored while a form field is being edited.
+
+Vitest and axe checks cover login/registration error states, empty and streaming chat, and the
+dashboard, system monitor, settings, logs, feedback, knowledge, and graph pages. Palette tests read
+the CSS variables directly and calculate WCAG contrast ratios: 4.5:1 for normal text and 3:1 for
+high-contrast controls and focus indicators. Automated axe checks cannot replace a physical
+keyboard and screen-reader walkthrough; verify skip navigation, dialog focus/escape, display
+preferences, voice transcript, streaming status, and approval prompts with the screen reader used
+on the target PC before calling the manual audit complete.
+
+Knowledge needed: semantic HTML landmarks, accessible names and live regions, focus order and
+restoration, keyboard event handling, WCAG 2.2 AA contrast ratios, reduced-motion media queries,
+React Testing Library, axe-core, and the limits of accessibility checks in jsdom.
+
+Run the complete checks from the repository root:
+
+```powershell
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 ..\.venv\Scripts\ruff.exe check app tests

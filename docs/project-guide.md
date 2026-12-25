@@ -13,7 +13,8 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 
 ## Current build position
 
-- Steps 1–28 are committed and tagged on `v1`.
+- Steps 1–32 are complete on the `v1` branch; previous implementation steps were committed and
+  tagged as they finished.
 - Step 25 adds user personas, feedback analytics and trace inspection. Step 26 adds Markdown/PDF
   exports, note import, unified search and consented decisions. Step 27 adds watched folders and a
   document-grounded knowledge graph. Step 28 adds on-demand local vision, connectivity status and
@@ -21,10 +22,10 @@ requirements and threats are in `JARVIS Extended Features Design.pdf`.
 - The local document API accepts PDF, DOCX, TXT and Markdown, extracts text and page numbers,
   embeds heading-aware chunks locally and stores them in per-user Chroma namespaces. Step 17 adds
   hybrid retrieval; Step 18 adds the browser library; Step 19 adds user-approved memories.
-- Step 29 is committed and tagged: reviewed local MCP plugins and full account data export/deletion
-  with a verification report. Step 30 is committed and tagged for accessibility; Step 31 is the
-  security hardening audit recorded in `docs/security-hardening.md`. Step 32 records local
-  evaluations and model benchmarks in `docs/benchmarks.md`.
+- Step 29 adds reviewed local MCP plugins and account data portability. Step 30 adds accessibility;
+  Step 31 records security hardening in `docs/security-hardening.md`. Step 32 records local
+  evaluations and model benchmarks in `docs/benchmarks.md`. Step 33 completes the personal-use
+  documentation set; see `docs/README.md` for the entry point and coverage map.
 
 ## Knowledge stack
 
@@ -157,15 +158,10 @@ Before the first voice session, install the bundled Hey JARVIS model files with 
 ..\.venv\Scripts\python.exe -c "from openwakeword.utils import download_models; download_models(model_names=['hey_jarvis'])"
 ```
 
-openWakeWord's code is Apache-2.0, but its bundled pre-trained wake-word models are
-CC BY-NC-SA 4.0. They have no usage fee and run locally, with noncommercial terms that fit this
-personal setup. Review that model license before any commercial or redistributed use.
-
 Voice knowledge needed: browser `MediaRecorder` and microphone permission, multipart uploads,
-FastAPI authentication, Whisper transcription and VAD, Piper ONNX voices, and the distinction
-between an engine license and a voice model's data license. On this PC, CPU int8 recognition is
-the compatibility default; measure it before considering GPU-specific packages, given the 4 GB
-RTX 3050 Ti.
+FastAPI authentication, Whisper transcription and VAD, Piper ONNX voices, and the difference
+between runtime code and model weights. On this PC, CPU int8 recognition is the compatibility
+default; measure it before considering GPU-specific packages, given the 4 GB RTX 3050 Ti.
 
 ### Step 15: local voice frontend
 
@@ -206,6 +202,41 @@ are MIT, and pypdfium2 uses BSD-3-Clause/Apache-2.0 components. Tesseract is a s
 program required only for scanned pages. Retrieved chunks now ground chat answers, with citation
 metadata persisted alongside assistant messages and source filenames and pages shown in chat.
 Browser document management remains Step 18.
+
+### Step 17: hybrid document retrieval
+
+Document queries are embedded locally and retrieve an expanded set of user-scoped Chroma candidates.
+The service reranks each candidate with 65% semantic similarity and 35% query-term overlap, then
+returns the highest-ranked source chunks with filename, page, heading, and score metadata. Chat uses
+those chunks as untrusted evidence and persists citation metadata with the answer. This keeps the
+retrieval model local and helps exact terms complement semantic matches.
+
+Knowledge needed: vector distances, lexical token overlap, score normalization, candidate recall,
+hybrid ranking, source attribution, and evaluating retrieval without confusing a small test set with
+general quality.
+
+### Step 18: document library
+
+The authenticated React application includes a protected `/documents` screen. It uploads the four
+supported local document types, lists indexed document page and chunk counts, and deletes a source
+through the existing authenticated document API. The screen surfaces server errors and refreshes
+the list after successful changes; it does not duplicate document parsing or indexing logic.
+
+From the repository root, install the Python additions and update the SQLite schema with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe scripts\migrate.py
+.\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('sentence-transformers/all-MiniLM-L6-v2', cache_dir='data/models/huggingface/hub')"
+winget install -e --id UB-Mannheim.TesseractOCR
+```
+
+The last command installs Tesseract for scanned-page OCR; text-based PDFs do not need it.
+
+Knowledge needed for this step: multipart upload validation, safe generated file paths, PDF and
+DOCX parsing, OCR, heading-aware chunking, sentence embeddings, persistent vector metadata, and
+compensating cleanup across SQLite, Chroma and the filesystem. Embedding inference defaults to CPU
+to keep VRAM use away from the 4 GB GPU; model loading is lazy so startup does not load PyTorch.
 
 ### Step 19: consented long-term memory
 
@@ -477,28 +508,19 @@ From the repository root, reproduce the local measurements with Ollama running:
 .\.venv\Scripts\python.exe scripts\eval_capabilities.py --models qwen2.5:3b qwen3:4b gemma3:4b
 ```
 
-### Step 18: document library
+### Step 33: complete personal-use documentation
 
-The authenticated React application includes a protected `/documents` screen. It uploads the four
-supported local document types, lists indexed document page and chunk counts, and deletes a source
-through the existing authenticated document API. The screen surfaces server errors and refreshes
-the list after successful changes; it does not duplicate document parsing or indexing logic.
+The root README now points to a documentation set covering installation and local startup,
+architecture and data flow, every application feature, configuration, HTTP and WebSocket routes,
+development checks, troubleshooting, security boundaries, and measured benchmarks. This project
+guide remains the chronological build record and knowledge map. Demo scenarios and license or
+publishing instructions are omitted because this checkout is for personal use. Documentation should
+track current code and `.env.example`; route schemas in the local `/docs` page remain authoritative
+for exact request and response fields.
 
-From the repository root, install the Python additions and update the SQLite schema with:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe scripts\migrate.py
-.\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('sentence-transformers/all-MiniLM-L6-v2', cache_dir='data/models/huggingface/hub')"
-winget install -e --id UB-Mannheim.TesseractOCR
-```
-
-The last command installs Tesseract for scanned-page OCR; text-based PDFs do not need it.
-
-Knowledge needed for this step: multipart upload validation, safe generated file paths, PDF and
-DOCX parsing, OCR, heading-aware chunking, sentence embeddings, persistent vector metadata, and
-compensating cleanup across SQLite, Chroma and the filesystem. Embedding inference defaults to CPU
-to keep VRAM use away from the 4 GB GPU; model loading is lazy so startup does not load PyTorch.
+Knowledge needed: Markdown and link maintenance, keeping operational instructions consistent with
+PowerShell commands and source defaults, tracing frontend features to API/service implementations,
+and distinguishing local processing from network-dependent research and dependency downloads.
 
 ## Local development checks
 

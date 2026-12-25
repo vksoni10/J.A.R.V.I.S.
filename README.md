@@ -1,30 +1,49 @@
 # JARVIS
 
-Just A Rather Very Intelligent System: a local-first personal AI assistant.
-Status: local development through Step 32. See docs/ for the build guide, security notes, and
-measured results.
+JARVIS (Just A Rather Very Intelligent System) is a local-first personal AI assistant. The browser
+interface, backend, account data, vector indexes, voice processing, and Ollama inference run on the
+personal computer. Public web research and RSS news use the internet when enabled.
 
-## Build progress
+## Documentation
 
-- [x] Step 1: machine and models ready
-- [x] Step 2: project skeleton and tooling
-- [x] Steps 3–10: backend foundation through LangGraph routing
-- [x] Steps 11–28: planner, tools, voice, knowledge, personas, portability foundations, graph and local vision
-- [x] Step 29: reviewed local plugins and verified account data portability
-- [x] Steps 30–32: accessibility, security hardening, evaluations and local model benchmarks
+Start at [the complete documentation index](docs/README.md). It covers Windows setup, architecture,
+all current features, every environment setting, HTTP/WebSocket APIs, development and recovery,
+security boundaries, local benchmarks, and the knowledge needed to work on the codebase. The
+[project guide](docs/project-guide.md) also keeps the chronological build and technology-stack
+record. Demo scenarios and licensing/publishing instructions are intentionally omitted for this
+personal-use project.
 
-## Measured model profile
+## Quick start
 
-On the development machine (16 GB RAM, RTX 3050 Ti Laptop GPU, 4 GB VRAM), `qwen2.5:3b` measured
-79.6 tokens/s with 50 ms median first-token latency and 82% accuracy on the 44-request held-out
-routing set. It is the configured local default because it had the fastest response and used no
-host RAM for model allocation in this run. `qwen3:4b` reached 95% held-out routing accuracy at
-24.2 tokens/s and used 1.20 GB host RAM. Full methods and feature-evaluation results are in
-[docs/benchmarks.md](docs/benchmarks.md).
+Requirements and full setup are in [docs/installation.md](docs/installation.md). In brief, install
+Python 3.12, Node.js LTS, Ollama and the required local model; install backend/frontend dependencies,
+copy `backend/.env.example` to `backend/.env`, and run migrations. Start the backend and frontend
+from separate PowerShell windows:
 
-## Setup (Windows PowerShell)
+```powershell
+# Backend, from repository root
+.\.venv\Scripts\Activate.ps1
+Set-Location backend
+uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
+```
 
-    .venv\Scripts\Activate.ps1
-    cd backend
-    pytest
-    ruff check .
+```powershell
+# Frontend, from repository root in another terminal
+Set-Location frontend
+npm run dev -- --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:5173`. Backend readiness is at `http://127.0.0.1:8000/health/ready`.
+Optional voice, OCR, vision, watched-folder, and plugin setup is documented in the linked guides.
+
+## Project status
+
+The project is on the `v1` branch. Implementation Steps 1–32 are complete. Step 33 completes the
+end-to-end personal-use documentation set. The local default chat model is `qwen2.5:3b`; see
+[benchmarks](docs/benchmarks.md) for the measured local model profile and its limits.
+
+## Development checks
+
+Commands for backend/frontend tests, linting, type checking, builds, migrations, and troubleshooting
+are in [docs/development.md](docs/development.md). No demo flow or publication/license procedure is
+part of this personal-use documentation.

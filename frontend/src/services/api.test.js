@@ -23,12 +23,27 @@ describe("requests", () => {
   });
 
   it("sends installed voice and playback speed to local synthesis", async () => {
-    const wav = new Response(new Blob(["wav"]), { status: 200 });
+    const wav = {
+      ok: true,
+      status: 200,
+      blob: vi.fn(async () => "wav"),
+    };
     const { api, fetchImpl } = setup({ response: wav });
-    await api.synthesizeSpeech("Hello there.", { voiceId: "en_US-ljspeech-medium", speed: 1.2 });
+
+    const result = await api.synthesizeSpeech("Hello there.", {
+      voiceId: "en_US-ljspeech-medium",
+      speed: 1.2,
+    });
+
     const [url, options] = fetchImpl.mock.calls[0];
+    expect(result).toBe("wav");
+    expect(wav.blob).toHaveBeenCalledOnce();
     expect(url).toBe("/api/voice/synthesize");
-    expect(JSON.parse(options.body)).toEqual({ text: "Hello there.", voice_id: "en_US-ljspeech-medium", speed: 1.2 });
+    expect(JSON.parse(options.body)).toEqual({
+      text: "Hello there.",
+      voice_id: "en_US-ljspeech-medium",
+      speed: 1.2,
+    });
     expect(options.headers.Accept).toBe("audio/wav");
   });
 
